@@ -14,6 +14,7 @@ import CoveragePanel from "../components/Coverage";
 import EventStationCoverage from "../components/EventStationCoverage";
 import AttendanceExport from "../components/AttendanceExport";
 import { SortTh, useSort } from "../components/TableTools";
+import { CheckinFilterBar, sexLabel, type MemberFilters } from "../components/CheckinFilters";
 
 export default function EventDetail() {
   const { id = "" } = useParams();
@@ -38,8 +39,10 @@ export default function EventDetail() {
   const search = useDebounced(query);
   const [participants, setParticipants] = useState<ParticipantFilter>("");
   const order = useSort({ key: "at", dir: "desc" });
-  const list = useAsync(() => api.checkins({ event_id: id, q: search, participants, ...order.params }),
-    [id, search, participants, order.sort?.key, order.sort?.dir]);
+  const [members, setMembers] = useState<MemberFilters>({});
+  const facets = useAsync(() => api.checkinFacets({ event_id: id, participants }), [id, participants]);
+  const list = useAsync(() => api.checkins({ event_id: id, q: search, participants, ...members, ...order.params }),
+    [id, search, participants, JSON.stringify(members), order.sort?.key, order.sort?.dir]);
   const th = (label: string, key: string) => <SortTh label={label} sortKey={key} sort={order.sort} onSort={order.toggle} />;
   const [coverageVersion, refreshCoverage] = useState(0);
   const [modal, setModal] = useState<"assign" | "participants" | null>(null);
@@ -228,11 +231,15 @@ export default function EventDetail() {
       </div>
 
       <div id="event-attendance" className="insight-target" tabIndex={-1}>
-        <Card title="Who checked in" extra={manager && <AttendanceExport key={id} eventId={id} eventName={e.name} query={query} participants={participants} />}>
+        <Card title="Who checked in" extra={manager && <AttendanceExport key={id} eventId={id} eventName={e.name} query={query} participants={participants} filters={{ ...members, ...order.params }} />}>
           <div className="toolbar">
             <SearchInput label="Search name, ID or phone" value={query} onChange={setQuery} />
             <ParticipantTypeFilter value={participants} onChange={setParticipants} />
           </div>
+          <CheckinFilterBar facets={facets.data} value={members} onChange={setMembers}
+            keys={["sex", "age_group", "tribe", "phone", "county", "constituency", "ward", "region", "home_county", "by"]}>
+            {list.data && <small className="muted" style={{ alignSelf: "center" }}>{list.data.length.toLocaleString()} shown{list.data.length >= 200 ? " (first 200; narrow the filters or export)" : ""}</small>}
+          </CheckinFilterBar>
           <ErrorNote error={list.error} />
           {list.loading ? (
             <Loading />
@@ -242,7 +249,7 @@ export default function EventDetail() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr>{th("Name", "name")}<th>ID number</th><th>Phone</th><th>Participant type</th>{th("Location", "ward")}{th("By", "by")}{th("Time", "at")}{th("Region", "region")}</tr>
+                  <tr>{th("Name", "name")}<th>ID number</th>{th("Phone", "phone")}{th("Gender", "sex")}{th("Age", "age")}<th>Participant type</th>{th("Location", "ward")}{th("By", "by")}{th("Time", "at")}{th("Region", "region")}</tr>
                 </thead>
                 <tbody>
                   {list.data.map((c) => (
@@ -250,6 +257,8 @@ export default function EventDetail() {
                       <td>{c.name}</td>
                       <td className="id-masked">{maskId(c.national_id)}</td>
                       <td>{c.phone ?? "—"}</td>
+                      <td>{c.sex ? sexLabel(c.sex) : "—"}</td>
+                      <td>{c.age ?? "—"}{c.age_group && c.age_group !== "Unknown" ? <small className="muted"> · {c.age_group}</small> : null}</td>
                       <td>{c.selected_participant ? "Selected" : "General"}</td>
                       <td>{area(c.constituency, c.ward)}</td>
                       <td>{c.by}</td>

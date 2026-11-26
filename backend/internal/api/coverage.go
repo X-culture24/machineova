@@ -98,7 +98,7 @@ func (s *Server) coverage(w http.ResponseWriter, r *http.Request, p *Principal) 
 	rows := map[string]*coverageRow{}
 	var rollNotRegistered *int
 	if table == "checkins" {
-		stations, notRegistered, err := s.eventCoverageStations(r.Context(), groupID, p.OrgID, county, constituency, ward)
+		stations, notRegistered, err := s.eventCoverageStations(r.Context(), groupID, p.OrgID, county, constituency, ward, memberFilter{})
 		if err != nil {
 			s.internal(w, r, err)
 			return

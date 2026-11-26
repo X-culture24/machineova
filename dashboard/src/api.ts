@@ -199,11 +199,12 @@ export interface PersonRecord {
 export interface CheckinQuery {
   event_id?: string; q?: string; participants?: ParticipantFilter; export?: string;
   sex?: string; age_group?: string; county?: string; constituency?: string; ward?: string;
-  region?: "" | "in" | "out"; home_county?: string; by?: string; station?: string; sort?: string; dir?: "asc" | "desc";
+  region?: "" | "in" | "out"; home_county?: string; by?: string; station?: string; tribe?: string; phone?: "" | "with" | "without";
+  sort?: string; dir?: "asc" | "desc";
 }
 
 export interface FacetValue { value: string; label?: string; count: number }
-export type CheckinFacets = Record<"sex" | "age_group" | "county" | "constituency" | "ward" | "region" | "home_county", FacetValue[]> & { by?: FacetValue[]; station?: FacetValue[] };
+export type CheckinFacets = Record<"sex" | "age_group" | "county" | "constituency" | "ward" | "region" | "home_county", FacetValue[]> & { by?: FacetValue[]; station?: FacetValue[]; phone?: FacetValue[]; tribe?: FacetValue[] };
 
 export interface NameCount {
   name: string;
@@ -371,7 +372,8 @@ export const api = {
     ),
   event: (id: string) => request<{ event: EventItem; assigned_users: Member[] }>("GET", `/api/events/${id}`),
   eventGeography: () => request<{ counties: EventGeography[] }>("GET", "/api/events/geography"),
-  eventStationCoverage: (id: string) => request<EventStation[]>("GET", `/api/events/${id}/station-coverage`),
+  eventStationCoverage: (id: string, member: Pick<CheckinQuery, "sex" | "age_group" | "tribe" | "phone"> = {}) =>
+    request<EventStation[]>("GET", `/api/events/${id}/station-coverage${qs(member as Record<string, string | undefined>)}`),
   createEvent: (body: Partial<EventItem>) => request<EventItem>("POST", "/api/events", body),
   updateEvent: (id: string, body: Partial<EventItem>) => request<EventItem>("PATCH", `/api/events/${id}`, body),
   setEventAssignments: (id: string, user_ids: string[]) =>

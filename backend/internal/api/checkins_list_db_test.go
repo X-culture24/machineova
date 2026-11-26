@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 
@@ -87,7 +88,7 @@ func TestCheckinListFiltersDB(t *testing.T) {
 	if got := list(boss, "sort=station", 200); got[0].Station != "Kapsabet Primary" || got[0].StationCode != "LT-PS-1" {
 		t.Fatalf("station: %+v", got[0])
 	}
-	list(boss, "sort=phone", 400)
+	list(boss, "sort=password_hash", 400)
 	list(boss, "region=north", 400)
 	// A member sees only their own check-ins, whatever they filter on.
 	if got := list(&Principal{UserID: member, OrgID: org, Role: "member"}, "county=Nandi", 200); len(got) != 0 {
@@ -103,6 +104,65 @@ func TestCheckinListFiltersDB(t *testing.T) {
 	if len(facets["county"]) != 2 || len(facets["sex"]) != 2 || len(facets["by"]) != 2 || len(facets["region"]) != 2 ||
 		len(facets["station"]) != 1 || facets["station"][0].Label != "Kapsabet Primary" {
 		t.Fatalf("facets: %+v", facets)
+	}
+	// Phone: with / without, and the facet counts both.
+	exec(`UPDATE checkins SET phone = NULL WHERE org_id = $1 AND national_id = '1003'`, org)
+	for q, want := range map[string]int{"phone=with": 2, "phone=without": 1} {
+		if got := list(boss, q, 200); len(got) != want {
+			t.Errorf("%s: %d rows, want %d", q, len(got), want)
+		}
+	}
+	list(boss, "phone=maybe", 400)
+	if got := list(boss, "sort=phone", 200); got[2].Phone != nil {
+		t.Errorf("sort=phone: missing phone not last: %+v", got[2])
+	}
+
+	// Tribe: refused and absent from the facets while the switch is off.
+	t.Setenv("CHECKIN_TRIBE", "")
+	list(boss, "tribe=NANDI", 400)
+	w = httptest.NewRecorder()
+	s.checkinFacets(w, httptest.NewRequest("GET", "/api/checkins/facets", nil), boss)
+	facets = nil
+	json.Unmarshal(w.Body.Bytes(), &facets)
+	if _, ok := facets["tribe"]; ok || len(facets["phone"]) != 2 {
+		t.Fatalf("facets with tribe off: %+v", facets)
+	}
+	// On: filter and count by the tribe held.
+	t.Setenv("CHECKIN_TRIBE", "on")
+	exec(`UPDATE checkins SET tribe = CASE WHEN county = 'Nandi' THEN 'NANDI' ELSE '' END WHERE org_id = $1`, org)
+	if got := list(boss, "tribe=NANDI", 200); len(got) != 2 {
+		t.Errorf("tribe=NANDI: %d rows", len(got))
+	}
+	w = httptest.NewRecorder()
+	s.checkinFacets(w, httptest.NewRequest("GET", "/api/checkins/facets", nil), boss)
+	facets = nil
+	json.Unmarshal(w.Body.Bytes(), &facets)
+	if len(facets["tribe"]) != 1 || facets["tribe"][0].Count != 2 {
+		t.Fatalf("tribe facet: %+v", facets["tribe"])
+	}
+	// Off again: the next sync clears what was held.
+	t.Setenv("CHECKIN_TRIBE", "off")
+	if _, err := s.SyncTribes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var held int
+	pool.QueryRow(ctx, `SELECT count(*) FROM checkins WHERE org_id = $1 AND tribe IS NOT NULL`, org).Scan(&held)
+	if held != 0 {
+		t.Fatalf("tribe kept with the switch off: %d", held)
+	}
+	// The member filter narrows the event's polling-station reach the same way.
+	for q, want := range map[string]int{"": 3, "sex=F": 2, "age_group=65%2B": 1, "phone=without": 1} {
+		v, _ := url.ParseQuery(q)
+		f, err := readMemberFilter(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cond, args := f.sql(3)
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(DISTINCT c.national_id) FROM checkins c WHERE c.event_id = $1 AND c.org_id = $2`+cond,
+			append([]any{event, org}, args...)...).Scan(&n); err != nil || n != want {
+			t.Errorf("reach %q: %d (%v), want %d", q, n, err, want)
+		}
 	}
 	exec(`DELETE FROM organizations WHERE id = $1`, org)
 	exec(`DELETE FROM sdics_station_roll WHERE code = 'LT-PS-1'`)

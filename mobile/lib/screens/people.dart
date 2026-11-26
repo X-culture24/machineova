@@ -85,6 +85,7 @@ class _PeopleListState extends State<_PeopleList> with AutomaticKeepAliveClientM
     ('age', false, 'Youngest first'),
     ('age', true, 'Oldest (age) first'),
     ('sex', false, 'Sex'),
+    ('phone', false, 'Phone recorded first'),
     ('county', false, 'County'),
     ('constituency', false, 'Constituency'),
     ('ward', false, 'Ward'),
@@ -97,6 +98,8 @@ class _PeopleListState extends State<_PeopleList> with AutomaticKeepAliveClientM
   static const _filterLabels = [
     ('sex', 'Sex'),
     ('age_group', 'Age group'),
+    ('tribe', 'Tribe'), // only when the server has it switched on
+    ('phone', 'Phone'),
     ('county', 'County'),
     ('constituency', 'Constituency'),
     ('ward', 'Ward'),
@@ -111,6 +114,9 @@ class _PeopleListState extends State<_PeopleList> with AutomaticKeepAliveClientM
         ('sex', 'M') => 'Male',
         ('region', 'in') => 'In region',
         ('region', 'out') => 'Out of region',
+        ('phone', 'with') => 'Phone recorded',
+        ('phone', 'without') => 'No phone',
+        ('tribe', final t) => t.toLowerCase().replaceAllMapped(RegExp(r'\b\w'), (m) => m[0]!.toUpperCase()),
         _ => f.label,
       };
 

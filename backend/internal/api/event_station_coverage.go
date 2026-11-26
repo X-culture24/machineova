@@ -53,8 +53,12 @@ func (s *Server) eventStationCoverage(w http.ResponseWriter, r *http.Request, p 
 		s.internal(w, r, err)
 		return
 	}
+	member, err := readMemberFilter(r.URL.Query())
+	if writeFilterErr(w, err) {
+		return
+	}
 	county, constituency, ward := e.coverageArea()
-	items, _, err := s.eventCoverageStations(r.Context(), e.ID, p.OrgID, county, constituency, ward)
+	items, _, err := s.eventCoverageStations(r.Context(), e.ID, p.OrgID, county, constituency, ward, member)
 	if err != nil {
 		s.internal(w, r, err)
 		return
@@ -62,13 +66,16 @@ func (s *Server) eventStationCoverage(w http.ResponseWriter, r *http.Request, p 
 	writeJSON(w, http.StatusOK, items)
 }
 
-func (s *Server) eventCoverageStations(ctx context.Context, eventID, orgID string, county, constituency, ward *string) ([]stationCoverage, *int, error) {
+// eventCoverageStations: registered voters per polling station in the area and
+// the event's members checked in from each, narrowed by member (sex, age
+// group, tribe, phone) when given.
+func (s *Server) eventCoverageStations(ctx context.Context, eventID, orgID string, county, constituency, ward *string, member memberFilter) ([]stationCoverage, *int, error) {
 	source, err := s.eventRollSource(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
 	if source == "sdics_station_roll" {
-		reached, notRegistered, err := s.sdicsEventReach(ctx, eventID, orgID)
+		reached, notRegistered, err := s.sdicsEventReach(ctx, eventID, orgID, member)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -91,11 +98,12 @@ func (s *Server) eventCoverageStations(ctx context.Context, eventID, orgID strin
 		return items, &notRegistered, err
 	}
 
+	cond, args := member.sql(6)
 	rows, err := s.db.Query(ctx, `
 		WITH reached AS (
 			SELECT v.county, v.constituency, v.ward, v.polling_center, count(DISTINCT c.national_id)::int total
 			FROM checkins c JOIN register_voters v ON v.national_id = c.national_id
-			WHERE c.event_id = $1 AND c.org_id = $2
+			WHERE c.event_id = $1 AND c.org_id = $2`+cond+`
 			GROUP BY 1, 2, 3, 4
 		)
 		SELECT p.code, p.name, p.county, p.constituency, p.ward, p.registered_voters, COALESCE(r.total, 0)
@@ -104,7 +112,7 @@ func (s *Server) eventCoverageStations(ctx context.Context, eventID, orgID strin
 		WHERE ($3::text IS NULL OR place_key(p.county) = place_key($3))
 		  AND ($4::text IS NULL OR place_key(p.constituency) = place_key($4))
 		  AND ($5::text IS NULL OR place_key(p.ward) = place_key($5))
-		ORDER BY p.county, p.constituency, p.ward, p.name, p.code`, eventID, orgID, county, constituency, ward)
+		ORDER BY p.county, p.constituency, p.ward, p.name, p.code`, append([]any{eventID, orgID, county, constituency, ward}, args...)...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -116,8 +124,10 @@ func (s *Server) eventCoverageStations(ctx context.Context, eventID, orgID strin
 	return items, nil, err
 }
 
-func (s *Server) sdicsEventReach(ctx context.Context, eventID, orgID string) (map[string]int, int, error) {
-	rows, err := s.db.Query(ctx, `SELECT DISTINCT national_id FROM checkins WHERE event_id = $1 AND org_id = $2`, eventID, orgID)
+func (s *Server) sdicsEventReach(ctx context.Context, eventID, orgID string, member memberFilter) (map[string]int, int, error) {
+	cond, args := member.sql(3)
+	rows, err := s.db.Query(ctx, `SELECT DISTINCT c.national_id FROM checkins c WHERE c.event_id = $1 AND c.org_id = $2`+cond,
+		append([]any{eventID, orgID}, args...)...)
 	if err != nil {
 		return nil, 0, err
 	}

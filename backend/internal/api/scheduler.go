@@ -15,7 +15,26 @@ const digestHour = 19
 func (s *Server) RunScheduler(ctx context.Context) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
+	tribesCleared := false
 	for {
+		// Tribe follows the CHECKIN_TRIBE switch: filled in batches while on,
+		// cleared once at start-up while off.
+		if tribeOn() || !tribesCleared {
+			for {
+				n, err := s.SyncTribes(ctx)
+				if err != nil {
+					slog.Error("tribe sync", "err", err)
+					break
+				}
+				if n > 0 {
+					slog.Info("tribe sync", "checkins", n, "on", tribeOn())
+				}
+				if !tribeOn() || n < tribeBatch {
+					break
+				}
+			}
+			tribesCleared = !tribeOn()
+		}
 		if now := time.Now().In(nairobi); now.Hour() >= digestHour {
 			if n, err := s.SendDigests(ctx, now); err != nil {
 				slog.Error("turnout digest", "err", err)

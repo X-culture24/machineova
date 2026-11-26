@@ -489,7 +489,8 @@ const checkinRowsSQL = `
 	       c.checked_in_at, u.name AS by_name, u.id::text AS by_id, e.id::text AS group_id, e.name AS group_name,
 	       pp.national_id IS NOT NULL AS selected,
 	       COALESCE(e.polling_station_code, '') AS station_code,
-	       COALESCE(sr.name, ps.name, e.polling_station_code, '') AS station
+	       COALESCE(sr.name, ps.name, e.polling_station_code, '') AS station,
+	       c.tribe, COALESCE(c.phone, '') <> '' AS has_phone
 	FROM checkins c JOIN users u ON u.id = c.checked_in_by JOIN events e ON e.id = c.event_id
 	LEFT JOIN event_participants pp ON pp.event_id = c.event_id AND pp.national_id = c.national_id
 	LEFT JOIN sdics_station_roll sr ON sr.code = e.polling_station_code
@@ -503,7 +504,7 @@ var checkinSorts = map[string]string{
 	"": "checked_in_at", "at": "checked_in_at", "name": "lower(name)", "age": "age", "age_group": "age",
 	"sex": "sex", "county": "lower(county)", "constituency": "lower(constituency)", "ward": "lower(ward)",
 	"region": "in_region", "home_county": "lower(home_county)", "event": "lower(group_name)", "by": "lower(by_name)",
-	"station": "lower(station)",
+	"station": "lower(station)", "phone": "has_phone DESC, phone",
 }
 
 // checkinScope reads the event and participant filters shared by the list
@@ -527,7 +528,8 @@ func checkinScope(w http.ResponseWriter, q url.Values) (event *string, selected 
 // listCheckins powers People › Check-ins. Members see only their own records.
 // Filters: q (name, ID or phone), event_id, participants, sex, age_group,
 // county, constituency, ward, region (in|out), home_county, by (user id),
-// station (the event's polling station code).
+// station (the event's polling station code), phone (with|without) and
+// tribe (only while CHECKIN_TRIBE=on).
 // Sort: sort (see checkinSorts) and dir (asc|desc; default newest first).
 func (s *Server) listCheckins(w http.ResponseWriter, r *http.Request, p *Principal) {
 	if !requireOrg(w, p) {
@@ -567,12 +569,17 @@ func (s *Server) listCheckins(w http.ResponseWriter, r *http.Request, p *Princip
 		writeErr(w, http.StatusBadRequest, "invalid region filter")
 		return
 	}
+	member, err := readMemberFilter(q)
+	if writeFilterErr(w, err) {
+		return
+	}
 	search := strings.TrimSpace(q.Get("q"))
 	args := []any{p.OrgID, p.SeesAll(), p.UserID, event, selected,
 		likePattern(search), phoneSearch(search), limit,
 		nilIfEmpty(q.Get("sex")), nilIfEmpty(q.Get("age_group")), nilIfEmpty(q.Get("county")),
 		nilIfEmpty(q.Get("constituency")), nilIfEmpty(q.Get("ward")), region,
-		nilIfEmpty(q.Get("home_county")), nilIfEmpty(q.Get("by")), nilIfEmpty(q.Get("station"))}
+		nilIfEmpty(q.Get("home_county")), nilIfEmpty(q.Get("by")), nilIfEmpty(q.Get("station")),
+		member.Tribe, member.Phone}
 	rows, err := s.db.Query(r.Context(), `WITH rows AS (`+checkinRowsSQL+`)
 		SELECT id, national_id, name, sex, age, age_group, phone, county, constituency, ward, in_region,
 		       home_county, home_location, checked_in_at, by_name, by_id, group_id, group_name, selected,
@@ -585,6 +592,8 @@ func (s *Server) listCheckins(w http.ResponseWriter, r *http.Request, p *Princip
 		  AND ($13::text IS NULL OR ward = $13) AND ($14::boolean IS NULL OR in_region = $14)
 		  AND ($15::text IS NULL OR home_county = $15) AND ($16::text IS NULL OR by_id = $16)
 		  AND ($17::text IS NULL OR station_code = $17)
+		  AND ($18::text IS NULL OR tribe = $18)
+		  AND ($19::text IS NULL OR has_phone = ($19 = 'with'))
 		ORDER BY `+order+` `+dir+` NULLS LAST, checked_in_at DESC, id DESC LIMIT $8`, args...)
 	if err != nil {
 		if isInvalidUUID(err) {
@@ -636,7 +645,9 @@ func (s *Server) checkinFacets(w http.ResponseWriter, r *http.Request, p *Princi
 		UNION ALL SELECT 'home_county', home_county, '', count(*) FROM rows WHERE COALESCE(home_county,'') <> '' GROUP BY 2
 		UNION ALL SELECT 'by', by_id, min(by_name), count(*) FROM rows GROUP BY 2
 		UNION ALL SELECT 'station', station_code, min(station), count(*) FROM rows WHERE station_code <> '' GROUP BY 2
-		ORDER BY 1, 2`, p.OrgID, p.SeesAll(), p.UserID, event, selected)
+		UNION ALL SELECT 'phone', CASE WHEN has_phone THEN 'with' ELSE 'without' END, '', count(*) FROM rows GROUP BY 2
+		UNION ALL SELECT 'tribe', tribe, '', count(*) FROM rows WHERE $6 AND COALESCE(tribe, '') <> '' GROUP BY 2
+		ORDER BY 1, 2`, p.OrgID, p.SeesAll(), p.UserID, event, selected, tribeOn())
 	if err != nil {
 		if isInvalidUUID(err) {
 			writeErr(w, http.StatusBadRequest, "invalid event_id")
@@ -646,7 +657,10 @@ func (s *Server) checkinFacets(w http.ResponseWriter, r *http.Request, p *Princi
 		return
 	}
 	out := map[string][]checkinFacet{"sex": {}, "age_group": {}, "county": {}, "constituency": {}, "ward": {},
-		"region": {}, "home_county": {}, "by": {}, "station": {}}
+		"region": {}, "home_county": {}, "by": {}, "station": {}, "phone": {}}
+	if tribeOn() {
+		out["tribe"] = []checkinFacet{}
+	}
 	if _, err := collect(rows, func(row pgx.Row) (struct{}, error) {
 		var key string
 		var f checkinFacet

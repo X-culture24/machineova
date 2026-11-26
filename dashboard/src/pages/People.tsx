@@ -4,34 +4,20 @@ import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { isManager, useAuth } from "../auth";
 import AttendanceExport from "../components/AttendanceExport";
-import { api, type CheckinQuery, type FacetValue, type ParticipantFilter, type PersonRecord } from "../api";
+import { api, type ParticipantFilter, type PersonRecord } from "../api";
 import { Card, Empty, ErrorNote, Loading, PageHeader, RegionBadge } from "../components/ui";
 import { area, dateTime, initials } from "../format";
 import { useAsync, useDebounced } from "../useAsync";
 import { useTerms } from "../terms";
 import { maskId } from "../mask";
 import { compareCells } from "../components/TableTools";
+import { CheckinFilterBar, sexLabel, type MemberFilters } from "../components/CheckinFilters";
 
 type Tab = "checkins" | "mobilized";
-type Filters = Pick<CheckinQuery, "sex" | "age_group" | "county" | "constituency" | "ward" | "region" | "home_county" | "by" | "station">;
+type Filters = MemberFilters;
 type Sort = { sort: string; dir: "asc" | "desc" };
 const noFilters: Filters = {};
 const newest: Sort = { sort: "at", dir: "desc" };
-const sexLabel = (v: string) => (v === "F" ? "Female" : v === "M" ? "Male" : v);
-const regionLabel = (v: string) => (v === "in" ? "In region" : v === "out" ? "Out of region" : v);
-
-/** One demographic filter: the values present in the list, with counts. */
-function FacetSelect({ label, value, values, format, onChange }: {
-  label: string; value?: string; values?: FacetValue[]; format?: (v: string) => string; onChange: (v: string) => void;
-}) {
-  if (!values?.length && !value) return null;
-  return (
-    <select className="input" aria-label={label} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{`All · ${label.toLowerCase()}`}</option>
-      {(values ?? []).map((f) => <option key={f.value} value={f.value}>{`${f.label || (format ? format(f.value) : f.value)} (${f.count.toLocaleString()})`}</option>)}
-    </select>
-  );
-}
 
 function downloadCsv(rows: PersonRecord[], tab: Tab) {
   const header = ["name", "national_id", "sex", "phone", "county", "constituency", "ward", tab === "checkins" ? "event" : "drive", "by", "at"];
@@ -80,8 +66,6 @@ export default function PeoplePage() {
     const c = compareCells(pick(a), pick(b));
     return sort.dir === "asc" ? c : -c;
   });
-  const filter = (key: keyof Filters, value: string) => setFilters((f) => ({ ...f, [key]: value || undefined }));
-  const filtered = Object.values(filters).some(Boolean) || sort.sort !== newest.sort || sort.dir !== newest.dir;
   // Click a heading to sort by it; click again to reverse.
   const sortBy = (key: string) => setSort((s) => (s.sort === key ? { sort: key, dir: s.dir === "asc" ? "desc" : "asc" } : { sort: key, dir: key === "at" ? "desc" : "asc" }));
   const th = (label: string, key: string) => (
@@ -116,19 +100,11 @@ export default function PeoplePage() {
         {tab === "checkins" && <ParticipantTypeFilter value={participants} onChange={setParticipants} />}
       </div>
       {tab === "checkins" && (
-        <div className="toolbar" aria-label="Filter check-ins">
-          <FacetSelect label="Sex" value={filters.sex} values={f?.sex} format={sexLabel} onChange={(v) => filter("sex", v)} />
-          <FacetSelect label="Age group" value={filters.age_group} values={f?.age_group} onChange={(v) => filter("age_group", v)} />
-          <FacetSelect label="County" value={filters.county} values={f?.county} onChange={(v) => filter("county", v)} />
-          <FacetSelect label="Constituency" value={filters.constituency} values={f?.constituency} onChange={(v) => filter("constituency", v)} />
-          <FacetSelect label="Ward" value={filters.ward} values={f?.ward} onChange={(v) => filter("ward", v)} />
-          <FacetSelect label="Region" value={filters.region} values={f?.region} format={regionLabel} onChange={(v) => filter("region", v)} />
-          <FacetSelect label="Home county" value={filters.home_county} values={f?.home_county} onChange={(v) => filter("home_county", v)} />
-          <FacetSelect label="Polling station" value={filters.station} values={f?.station} onChange={(v) => filter("station", v)} />
-          <FacetSelect label="Checked in by" value={filters.by} values={f?.by} onChange={(v) => filter("by", v)} />
-          {filtered && <button type="button" className="btn ghost" onClick={() => { setFilters(noFilters); setSort(newest); }}>Clear filters</button>}
+        <CheckinFilterBar facets={f} value={filters} onChange={setFilters}
+          keys={["sex", "age_group", "tribe", "phone", "county", "constituency", "ward", "region", "home_county", "station", "by"]}>
+          {sort.sort !== newest.sort || sort.dir !== newest.dir ? <button type="button" className="btn ghost" onClick={() => setSort(newest)}>Newest first</button> : null}
           {list.data && <small className="muted" style={{ alignSelf: "center" }}>{list.data.length.toLocaleString()} shown{list.data.length >= 200 ? " (first 200; narrow the filters or export)" : ""}</small>}
-        </div>
+        </CheckinFilterBar>
       )}
       <ErrorNote error={list.error} />
       <Card>
@@ -136,7 +112,7 @@ export default function PeoplePage() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr>{th("Name", "name")}{t.chiefs && <th>Phone</th>}{tab === "checkins" && <>{th("Sex", "sex")}{th("Age", "age")}</>}{tab === "checkins" && <th>Participant type</th>}{tab === "checkins" && th("County", "county")}{th("Location", "ward")}{tab === "checkins" && th("Polling station", "station")}{th(tab === "checkins" ? t.event : t.drive, "event")}{th("By", "by")}{th("Time", "at")}{tab === "checkins" && th("Region", "region")}</tr>
+                <tr>{th("Name", "name")}{t.chiefs && (tab === "checkins" ? th("Phone", "phone") : <th>Phone</th>)}{tab === "checkins" && <>{th("Sex", "sex")}{th("Age", "age")}</>}{tab === "checkins" && <th>Participant type</th>}{tab === "checkins" && th("County", "county")}{th("Location", "ward")}{tab === "checkins" && th("Polling station", "station")}{th(tab === "checkins" ? t.event : t.drive, "event")}{th("By", "by")}{th("Time", "at")}{tab === "checkins" && th("Region", "region")}</tr>
               </thead>
               <tbody>
                 {rows.map((p) => (

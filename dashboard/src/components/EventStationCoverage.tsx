@@ -5,12 +5,16 @@ import { useAsync } from "../useAsync";
 import SearchInput, { matchesSearch } from "./SearchInput";
 import { Card, Empty, ErrorNote, Kpi, Loading } from "./ui";
 import { useTable } from "./TableTools";
+import { CheckinFilterBar, type MemberFilters } from "./CheckinFilters";
 
 const pageSize = 25;
 type StationView = "all" | "reached" | "zero";
 
 export default function EventStationCoverage({ eventId }: { eventId: string }) {
-  const stations = useAsync(() => api.eventStationCoverage(eventId), [eventId]);
+  const [members, setMembers] = useState<MemberFilters>({});
+  const facets = useAsync(() => api.checkinFacets({ event_id: eventId }), [eventId]);
+  const stations = useAsync(() => api.eventStationCoverage(eventId, members), [eventId, JSON.stringify(members)]);
+  const memberFiltered = Object.values(members).some(Boolean);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<StationView>("all");
   const [page, setPage] = useState(0);
@@ -44,6 +48,9 @@ export default function EventStationCoverage({ eventId }: { eventId: string }) {
       {stations.loading && <Loading />}
       {stations.data && <>
         <p className="muted">Turnout is unique members checked in from each polling station divided by its registered voters, across the event’s selected vying area.</p>
+        <CheckinFilterBar facets={facets.data} value={members} onChange={(next) => { setMembers(next); setPage(0); }} keys={["sex", "age_group", "tribe", "phone"]}>
+          {memberFiltered && <small className="muted" style={{ alignSelf: "center" }}>Counting only the members who match; registered voters stay the station totals.</small>}
+        </CheckinFilterBar>
         <div className="grid kpis">
           <Kpi label="Overall turnout" value={turnoutPercent(totals.reached, totals.registered)}
             caption={`${num(totals.reached)} of ${num(totals.registered)} registered voters`} onClick={() => changeView("all")} pressed={view === "all"} />
