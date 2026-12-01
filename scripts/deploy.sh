@@ -41,10 +41,16 @@ if [[ "${DEPLOY_APK:-}" == 1 ]]; then
   export JAVA_HOME="${JAVA_HOME:-$HOME/development/jdk-17/Contents/Home}"
   export PATH="$JAVA_HOME/bin:$PATH"
   FLUTTER="${FLUTTER:-$(command -v flutter || echo "$HOME/development/flutter/bin/flutter")}"
-  # One APK per CPU type (about 42 MB instead of 108 MB); the 64-bit ARM build fits nearly every phone.
-  (cd "$ROOT/mobile" && "$FLUTTER" build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols \
-    --dart-define=API_URL="$PUBLIC_URL" >/dev/null)
-  cp "$ROOT/mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" "$STAGE/MachineNova.apk"
+  # One APK for every phone: 32-bit ARM (armeabi-v7a: Android Go and budget phones), 64-bit ARM
+  # (arm64-v8a: most phones) and x86_64 (a few tablets, Chromebooks). An arm64-only APK showed
+  # "App not compatible" on phones running 32-bit Android. Android 7.0+ (minSdk 24).
+  (cd "$ROOT/mobile" && "$FLUTTER" build apk --release --target-platform android-arm,android-arm64,android-x64 \
+    --obfuscate --split-debug-info=build/symbols --dart-define=API_URL="$PUBLIC_URL" >/dev/null)
+  APK="$ROOT/mobile/build/app/outputs/flutter-apk/app-release.apk"
+  for abi in armeabi-v7a arm64-v8a x86_64; do
+    unzip -l "$APK" | grep -q "lib/$abi/libapp.so" || { echo "APK is missing $abi" >&2; exit 1; }
+  done
+  cp "$APK" "$STAGE/MachineNova.apk"
 fi
 
 step "Back up the server"

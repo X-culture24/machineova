@@ -1,7 +1,9 @@
 name: checkin_mobile
 description: Checkin field app — event check-in and voter mobilization.
 publish_to: "none"
-version: 0.4.3+8
+# The build number stays above 2007: 0.4.2 shipped as a split-per-abi APK, which adds 2000 to it,
+# and Android refuses to install a lower version code over it.
+version: 0.4.3+2008
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
