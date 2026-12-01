@@ -64,6 +64,20 @@ GRADLE
 grep -q 'com.google.mlkit.vision.DEPENDENCIES' "$manifest" ||
   edit "$manifest" 's#(\s*)</application>#$1    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr,barcode" />$1</application>#'
 
+# Low-end phones (as in the SDICS Field app): one small ARM-only APK with compressed native
+# libraries, code/resource shrinking, a larger heap, and Skia/OpenGL instead of Impeller/Vulkan
+# (Vulkan drivers on budget Android 10/11 phones crash or render badly).
+grep -q 'abiFilters' "$gradle" ||
+  edit "$gradle" 's#(versionName = flutter\.versionName\n)#$1        ndk {\n            abiFilters.clear()\n            abiFilters += listOf("armeabi-v7a", "arm64-v8a")\n        }\n#'
+grep -q 'isMinifyEnabled' "$gradle" ||
+  edit "$gradle" 's#(signingConfig = signingConfigs\.getByName\("debug"\)\n)#$1            isMinifyEnabled = true\n            isShrinkResources = true\n#'
+grep -q 'useLegacyPackaging' "$gradle" ||
+  edit "$gradle" 's#(\n    buildTypes \{)#\n    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n$1#'
+grep -q 'android:largeHeap' "$manifest" ||
+  edit "$manifest" 's#<application#<application android:largeHeap="true"#'
+grep -q 'EnableImpeller' "$manifest" ||
+  edit "$manifest" 's#(\s*)</application>#$1    <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />$1</application>#'
+
 # ---------------- iOS ----------------
 plist=ios/Runner/Info.plist
 grep -q NSCameraUsageDescription "$plist" ||
