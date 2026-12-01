@@ -47,8 +47,9 @@ if [[ "${DEPLOY_APK:-}" == 1 ]]; then
   (cd "$ROOT/mobile" && "$FLUTTER" build apk --release --target-platform android-arm,android-arm64,android-x64 \
     --obfuscate --split-debug-info=build/symbols --dart-define=API_URL="$PUBLIC_URL" >/dev/null)
   APK="$ROOT/mobile/build/app/outputs/flutter-apk/app-release.apk"
+  LIBS="$(unzip -l "$APK")"
   for abi in armeabi-v7a arm64-v8a x86_64; do
-    unzip -l "$APK" | grep -q "lib/$abi/libapp.so" || { echo "APK is missing $abi" >&2; exit 1; }
+    grep -q "lib/$abi/libapp.so" <<<"$LIBS" || { echo "APK is missing $abi" >&2; exit 1; }
   done
   cp "$APK" "$STAGE/MachineNova.apk"
 fi
