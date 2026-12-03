@@ -39,16 +39,16 @@ cp -R "$ROOT/dashboard/dist" "$STAGE/dashboard"
 if [[ "${DEPLOY_APK:-}" == 1 ]]; then
   step "Build field app APK"
   export JAVA_HOME="${JAVA_HOME:-$HOME/development/jdk-17/Contents/Home}"
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/development/android-sdk}"
   export PATH="$JAVA_HOME/bin:$PATH"
   FLUTTER="${FLUTTER:-$(command -v flutter || echo "$HOME/development/flutter/bin/flutter")}"
-  # One small APK for every phone: 32-bit ARM (armeabi-v7a: Android Go and budget phones) and
-  # 64-bit ARM (arm64-v8a: the rest). An arm64-only APK showed "App not compatible" on 32-bit
-  # Android. Libraries are stored compressed (build.gradle.kts), as in the SDICS Field app.
-  (cd "$ROOT/mobile" && "$FLUTTER" build apk --release --target-platform android-arm,android-arm64 \
+  # One small APK for every phone: 32-bit ARM, 64-bit ARM, and x86-64. Libraries are stored
+  # compressed in the APK to keep the download smaller.
+  (cd "$ROOT/mobile" && PATH="$(dirname "$FLUTTER"):$PATH" bash setup.sh >/dev/null && "$FLUTTER" build apk --release --target-platform android-arm,android-arm64,android-x64 \
     --obfuscate --split-debug-info=build/symbols --dart-define=API_URL="$PUBLIC_URL" >/dev/null)
   APK="$ROOT/mobile/build/app/outputs/flutter-apk/app-release.apk"
   LIBS="$(unzip -l "$APK")"
-  for abi in armeabi-v7a arm64-v8a; do
+  for abi in armeabi-v7a arm64-v8a x86_64; do
     grep -q "lib/$abi/libapp.so" <<<"$LIBS" || { echo "APK is missing $abi" >&2; exit 1; }
   done
   cp "$APK" "$STAGE/MachineNova.apk"

@@ -231,7 +231,7 @@ The field app keeps working with no signal, for both Checkin and Election Ops.
 - **Encrypted at rest.** Everything the app keeps (saved screens, the outbox, the dedup ledger and the profile) is sealed with AES-256-GCM (`mobile/lib/offline/vault.dart`).
   - The data key is generated on the device and held in the platform keystore: Android Keystore-backed storage, or the iOS Keychain set to this-device-only and available after first unlock so background sync works.
   - The session token lives in the keystore itself. Storage names are hashed.
-  - Tampered or unreadable entries are dropped rather than trusted. A copied app folder or cloud backup can't be read without the key, and `setup.sh` also turns off Android app-data backup (Android 6.0+ required).
+  - Tampered or unreadable entries are dropped rather than trusted. A copied app folder or cloud backup can't be read without the key, and `setup.sh` also turns off Android app-data backup (Android 7.0+ required).
   - Data saved in plaintext by earlier builds is re-encrypted on first launch: queued records and the profile are kept, and caches are dropped and re-downloaded.
   - Unit tests: `cd mobile && flutter test`.
 - **App PIN lock** (`mobile/lib/security/app_lock.dart`).
