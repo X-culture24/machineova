@@ -212,7 +212,7 @@ func (s *Server) verifyOTP(w http.ResponseWriter, r *http.Request) {
 func exemptRole(role string) bool {
 	roles := os.Getenv("LOGIN_OTP_EXEMPT_ROLES")
 	if strings.TrimSpace(roles) == "" {
-		roles = "agent,member"
+		roles = "agent,member,event_manager,checker"
 	}
 	for _, r := range strings.Split(roles, ",") {
 		if strings.EqualFold(strings.TrimSpace(r), role) {

@@ -203,6 +203,16 @@ class ApiClient {
   Future<Me> login(String login, String password) async {
     // Field phones may go days without signal, so ask for a longer-lived session.
     final r = await _req('POST', '/api/auth/login', body: {'login': login, 'password': password, 'remember': true});
+    // Owner and admin accounts also need the emailed sign-in code.
+    if (r['otp_required'] == true) throw OtpRequired(r['otp_token'], r['sent_to'] ?? 'the approvals inbox');
+    await _saveToken(r['token']);
+    await _saveMe(r['user']);
+    return Me.fromJson(r['user']);
+  }
+
+  /// The second sign-in step: the 6-digit code emailed for owner and admin accounts.
+  Future<Me> verifyOtp(String otpToken, String code) async {
+    final r = await _req('POST', '/api/auth/login/verify-otp', body: {'otp_token': otpToken, 'code': code});
     await _saveToken(r['token']);
     await _saveMe(r['user']);
     return Me.fromJson(r['user']);
@@ -336,3 +346,11 @@ class ApiClient {
 }
 
 final api = ApiClient();
+
+/// The password was right; a sign-in code was emailed and must be entered next.
+class OtpRequired implements Exception {
+  final String token, sentTo;
+  const OtpRequired(this.token, this.sentTo);
+  @override
+  String toString() => 'Enter the sign-in code sent to $sentTo';
+}

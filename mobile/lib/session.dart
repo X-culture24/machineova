@@ -73,8 +73,13 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> signIn(String login, String password) async {
-    final m = await api.login(login, password);
+  Future<void> signIn(String login, String password) => _finishSignIn(api.login(login, password));
+
+  /// After [OtpRequired]: the code completes the sign-in.
+  Future<void> verifyOtp(String otpToken, String code) => _finishSignIn(api.verifyOtp(otpToken, code));
+
+  Future<void> _finishSignIn(Future<Me> signedIn) async {
+    final m = await signedIn;
     if (!m.isFieldAgent) {
       await api.logout();
       throw const NotFieldAgent();

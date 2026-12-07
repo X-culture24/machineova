@@ -26,11 +26,61 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       await session.signIn(_login.text.trim(), _password.text);
+    } on OtpRequired catch (otp) {
+      if (mounted) await _askCode(otp);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Owner and admin sign-ins: the 6-digit code emailed after the password.
+  Future<void> _askCode(OtpRequired otp) async {
+    final ctl = TextEditingController();
+    String? problem;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) {
+          Future<void> verify() async {
+            try {
+              await session.verifyOtp(otp.token, ctl.text.trim());
+              if (ctx.mounted) Navigator.pop(ctx);
+            } catch (e) {
+              setDialog(() => problem = errorText(e));
+              if (e is ApiException && e.code == 'otp_expired' && ctx.mounted) {
+                Navigator.pop(ctx);
+                if (mounted) setState(() => _error = errorText(e));
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('Sign-in code'),
+            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('A 6-digit code was emailed to ${otp.sentTo}.'),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('otp-code'),
+                controller: ctl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: InputDecoration(labelText: 'Code', errorText: problem),
+                onSubmitted: (_) => verify(),
+              ),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              FilledButton(onPressed: verify, child: const Text('Verify')),
+            ],
+          );
+        },
+      ),
+    );
+    ctl.dispose();
   }
 
   /// Asks for the account email and has the server email a reset link (opens on the web).
