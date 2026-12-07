@@ -71,11 +71,11 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    // The check-in-only role has no People or Insights (no check-in history).
+    // The check-in-only role sees People (who it checked in) but no Insights.
     final history = session.me?.seesHistory ?? true;
     final pages = [
       HomeScreen(key: ValueKey('home$_refresh'), onStart: _startAction),
-      if (history) PeopleScreen(key: ValueKey('people$_refresh')),
+      PeopleScreen(key: ValueKey('people$_refresh')),
       if (history) InsightsScreen(key: ValueKey('insights$_refresh')),
       const AccountScreen(),
     ];
@@ -118,7 +118,7 @@ class _ShellState extends State<Shell> {
         padding: EdgeInsets.zero,
         child: Row(children: [
           _navItem(0, Icons.home_outlined, Icons.home, 'Home'),
-          if (history) _navItem(1, Icons.people_outline, Icons.people, 'People'),
+          _navItem(1, Icons.people_outline, Icons.people, 'People'),
           const SizedBox(width: 72),
           if (history) _navItem(2, Icons.insights_outlined, Icons.insights, 'Insights'),
           _navItem(pages.length - 1, Icons.person_outline, Icons.person, 'Account'),

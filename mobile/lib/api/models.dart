@@ -41,7 +41,8 @@ class Me {
   /// Owners, admins and event managers create, close and reopen events and give people access.
   bool get managesEvents => role == 'owner' || role == 'admin' || role == 'event_manager';
 
-  /// The check-in-only role checks people in and sees no check-in history.
+  /// The check-in-only role checks people in and sees the people it checked in (People),
+  /// but no insights, reports or activity feed.
   bool get seesHistory => role != 'checker';
   bool get isAgent => role == 'agent';
   bool get canActOnStations => hasOps && role != 'executive';

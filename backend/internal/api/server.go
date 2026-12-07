@@ -101,8 +101,8 @@ func (s *Server) Handler() http.Handler {
 
 	a("GET /api/checkins/lookup", s.checkinLookup)
 	a("POST /api/checkins", s.createCheckin)
-	a("GET /api/checkins", history(s.listCheckins))
-	a("GET /api/checkins/facets", history(s.checkinFacets))
+	a("GET /api/checkins", s.listCheckins) // check-in only: the people they checked in
+	a("GET /api/checkins/facets", s.checkinFacets)
 	a("GET /api/events/geography", s.eventGeography)
 	a("GET /api/events/{id}/station-coverage", history(s.eventStationCoverage))
 
@@ -208,7 +208,7 @@ func (p *Principal) CanOperate() bool { return p.Role != "viewer" }
 func (p *Principal) ManagesEvents() bool { return p.IsManager() || p.Role == "event_manager" }
 
 // SeesHistory is false for the check-in-only role: it checks people in and
-// sees no check-in records, reports or people lists.
+// sees the people it checked in, but no reports, insights or other lists.
 func (p *Principal) SeesHistory() bool { return p.Role != "checker" }
 
 // SeesAll reports whether the user sees every event/drive in the org, not just assigned ones.

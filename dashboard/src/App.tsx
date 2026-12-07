@@ -70,11 +70,12 @@ export default function App() {
     <Routes>
       <Route element={<Shell />}>
         {hasCheckin(me) && !seesHistory(me) && (
-          // Check-in only: the check-in desk and the events open to them, no records.
+          // Check-in only: the check-in desk, the events open to them and the people they checked in.
           <>
             <Route index element={<Navigate to="/checkin" replace />} />
             <Route path="events" element={<EventsPage />} />
             <Route path="checkin" element={<CheckinDesk />} />
+            <Route path="people" element={<PeoplePage />} />
           </>
         )}
         {hasCheckin(me) && seesHistory(me) && (
@@ -138,7 +139,7 @@ function TabBar({ inOps, me }: { inOps: boolean; me: Me }) {
       ? [["/ops", "Home", "⌂"], ["/ops/stations", "Stations", "⚑"], ...(me.role !== "agent" ? [["/ops/people", "Agents", "☺"] as [string, string, string]] : []),
          ["/ops/turnout", "Turnout", "↗"], ["/account", "Account", "⚙"]]
       : !seesHistory(me)
-        ? [["/checkin", "Check in", "✓"], ["/events", t.events, "▦"], ["/account", "Account", "⚙"]]
+        ? [["/checkin", "Check in", "✓"], ["/people", "Checked in", "☰"], ["/events", t.events, "▦"], ["/account", "Account", "⚙"]]
       : [...(!t.chiefs ? [["/", "Home", "◧"] as [string, string, string]] : []), ["/events", t.events, "▦"], ...(me.module_mobilization ? [["/mobilization", t.mobilizationTab, "➚"] as [string, string, string]] : []), ["/people", "People", "☰"], ["/account", "Account", "⚙"], ...(t.chiefs ? [["/", "Event report", "◧"] as [string, string, string]] : [])];
   return (
     <nav className="tabbar" aria-label="Sections">
@@ -181,7 +182,7 @@ function Shell() {
       ...(me.module_events && me.role !== "viewer" ? [{ to: "/checkin", label: t.checkin, icon: "check" as const }] : []),
       { to: "/issues", label: "Problems reported", icon: "alert" },
       ...(me.module_mobilization && history ? [{ to: "/mobilization", label: t.mobilization, icon: "megaphone" as const }] : []),
-      ...(history ? [{ to: "/people", label: "People reached", icon: "people" as const }] : []),
+      { to: "/people", label: history ? "People reached" : "People checked in", icon: "people" },
       ...(!t.chiefs && history ? [{ to: "/registration", label: "Registration analysis", icon: "ballot" as const }] : []),
       ...(isManager(me) ? [{ to: "/team", label: "Team", icon: "shield" as const }] : []),
       { to: "/app", label: "Field app", icon: "id" },
@@ -225,8 +226,8 @@ function Shell() {
             {me.module_events && me.role !== "viewer" && link("/checkin", t.checkin, "✓")}
             {link("/issues", "Problems reported", "!")}
             {me.module_mobilization && history && link("/mobilization", t.mobilization, "➚")}
-            {history && section("People")}
-            {history && link("/people", "People reached", "☰")}
+            {section("People")}
+            {link("/people", history ? "People reached" : "People checked in", "☰")}
             {!t.chiefs && history && link("/registration", "Registration analysis", "◔")}
             {isManager(me) && link("/team", "Team", "☺")}
             {section("Workspace")}

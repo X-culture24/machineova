@@ -105,10 +105,21 @@ func TestEventRolesDB(t *testing.T) {
 		want int
 	}{{check, 403}, {manager, 200}, {boss, 200}} {
 		w = httptest.NewRecorder()
-		history(s.listCheckins)(w, httptest.NewRequest("GET", "/api/checkins?event="+ev.ID, nil), tc.p)
+		history(s.checkinInsights)(w, httptest.NewRequest("GET", "/api/insights/checkins?event_id="+ev.ID, nil), tc.p)
 		if w.Code != tc.want {
-			t.Fatalf("%s check-in history: %d %s", tc.p.Role, w.Code, w.Body)
+			t.Fatalf("%s check-in insights: %d %s", tc.p.Role, w.Code, w.Body)
 		}
+	}
+	// The check-in team sees the people it checked in, and only those.
+	if _, err := pool.Exec(ctx, `INSERT INTO checkins (org_id, event_id, national_id, name, sex, dob, phone, county, constituency, ward, in_region, checked_in_by) VALUES ($1,$2,'501','Mine','F','1990-01-01','0712345678','Nandi','Emgwen','Kapsabet',true,$3), ($1,$2,'502','Theirs','M','1990-01-01','0712345679','Nandi','Emgwen','Kapsabet',true,$4)`, org, ev.ID, checker, owner); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	s.listCheckins(w, httptest.NewRequest("GET", "/api/checkins?event_id="+ev.ID, nil), check)
+	var seen []personRecord
+	json.Unmarshal(w.Body.Bytes(), &seen)
+	if w.Code != 200 || len(seen) != 1 || seen[0].Name != "Mine" {
+		t.Fatalf("checker sees the people it checked in: %d %s", w.Code, w.Body)
 	}
 	w = httptest.NewRecorder()
 	b, _ := json.Marshal(map[string]any{"name": "x", "email": "x@roles.test", "role": "member"})

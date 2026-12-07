@@ -35,8 +35,8 @@ Future<void> prefetchForOffline() async {
         }
       }
     } else if (me.hasCheckin && !me.seesHistory) {
-      // Check-in only: the open events, no records.
-      await Future.wait([api.home(), api.events(activeOnly: true), api.events()]);
+      // Check-in only: the open events and the people they checked in.
+      await Future.wait([api.home(), api.events(activeOnly: true), api.events(), api.checkins()]);
     } else if (me.hasCheckin) {
       await Future.wait([
         api.home(),
