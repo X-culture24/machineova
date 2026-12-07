@@ -229,9 +229,8 @@ class ApiClient {
   }
 
   /// Turnout against the registered voters of the event's vying area, optionally inside one area of it.
-  Future<Coverage> coverage(String eventId, {String? constituency, String? ward}) async => Coverage.fromJson(await get(
-      '/api/insights/coverage',
-      query: {'event_id': eventId, 'constituency': constituency, 'ward': ward}));
+  Future<Coverage> coverage(String eventId, {String? constituency, String? ward}) async => Coverage.fromJson(
+      await get('/api/insights/coverage', query: {'event_id': eventId, 'constituency': constituency, 'ward': ward}));
 
   /// Turnout per polling station. Not kept for offline use: a national event has some 30,000 of them.
   Future<List<StationCoverage>> eventStations(String eventId) async {
@@ -260,6 +259,25 @@ class ApiClient {
     }
   }
 
+  // ---- event management (owners, admins, event managers; needs a connection) ----
+  Future<void> createEvent({required String name, String venue = '', required DateTime startsAt}) =>
+      _req('POST', '/api/events',
+          body: {'name': name, 'venue': venue, 'starts_at': startsAt.toUtc().toIso8601String()});
+
+  Future<void> setEventActive(String id, bool active) => _req('PATCH', '/api/events/$id', body: {'active': active});
+
+  /// The people who can check in at an event.
+  Future<List<TeamMember>> eventAssigned(String id) async => [
+        for (final m in ((await _req('GET', '/api/events/$id'))['assigned_users'] as List? ?? []))
+          TeamMember.fromJson(m)
+      ];
+
+  Future<List<TeamMember>> team() async =>
+      [for (final m in await _req('GET', '/api/team') as List) TeamMember.fromJson(m)];
+
+  Future<void> setEventAssignments(String id, List<String> userIds) =>
+      _req('PUT', '/api/events/$id/assignments', body: {'user_ids': userIds});
+
   /// Register lookups need the server; callers handle the network error by going offline-mode.
   Future<Lookup> checkinLookup(String eventId, String nationalId) async => Lookup.fromJson(
       await _req('GET', '/api/checkins/lookup', query: {'event_id': eventId, 'national_id': nationalId}));
@@ -269,8 +287,8 @@ class ApiClient {
 
   Future<List<PersonRecord>> checkins(
       {String? eventId, String? q, String? participants, CheckinQuery query = const CheckinQuery()}) async {
-    final r = await get('/api/checkins',
-        query: {'event_id': eventId, 'q': q, 'participants': participants, ...query.params});
+    final r =
+        await get('/api/checkins', query: {'event_id': eventId, 'q': q, 'participants': participants, ...query.params});
     return [for (final p in r as List) PersonRecord.fromJson(p)];
   }
 
@@ -291,8 +309,9 @@ class ApiClient {
 
   Future<Drive> drive(String id) async => Drive.fromJson((await get('/api/drives/$id'))['drive']);
 
-  Future<Lookup> mobilizeLookup(String nationalId, {String? driveId}) async => Lookup.fromJson(await _req(
-      'GET', '/api/mobilizations/lookup', query: {'national_id': nationalId, if (driveId != null) 'drive_id': driveId}));
+  Future<Lookup> mobilizeLookup(String nationalId, {String? driveId}) async =>
+      Lookup.fromJson(await _req('GET', '/api/mobilizations/lookup',
+          query: {'national_id': nationalId, if (driveId != null) 'drive_id': driveId}));
 
   Future<SendResult> mobilize(String driveId, Map<String, String?> person, {required String label}) =>
       send('POST', '/api/mobilizations', {'drive_id': driveId, ..._clean(person)},

@@ -121,5 +121,5 @@ class NotFieldAgent implements Exception {
   const NotFieldAgent();
   @override
   String toString() =>
-      'This app is for field agents. Managers, admins and candidates sign in on the web dashboard.';
+      'This account has no app access. Viewers and Election Ops managers sign in on the website.';
 }

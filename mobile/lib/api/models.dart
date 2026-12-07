@@ -33,14 +33,29 @@ class Me {
   bool get hasOps => _opsRoles.contains(role);
   bool get hasCheckin => _checkinRoles.contains(role) || isFieldAgent;
 
-  /// The field app is for field agents only: election agents and Checkin field members.
-  /// Owners, admins, managers and candidates use the web dashboard.
-  bool get isFieldAgent => role == 'agent' || role == 'member' || role == 'event_manager' || role == 'checker';
+  /// Who signs in to the app: election agents and the Checkin roles that work events
+  /// (owner, admin, event manager, member, check-in only). Viewers and other Election Ops
+  /// roles use the web dashboard.
+  bool get isFieldAgent => const {'agent', 'owner', 'admin', 'event_manager', 'member', 'checker'}.contains(role);
+
+  /// Owners, admins and event managers create, close and reopen events and give people access.
+  bool get managesEvents => role == 'owner' || role == 'admin' || role == 'event_manager';
 
   /// The check-in-only role checks people in and sees no check-in history.
   bool get seesHistory => role != 'checker';
   bool get isAgent => role == 'agent';
   bool get canActOnStations => hasOps && role != 'executive';
+}
+
+class TeamMember {
+  final String id, name, email, role;
+  final bool active;
+  TeamMember.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'] ?? '',
+        email = j['email'] ?? '',
+        role = j['role'] ?? '',
+        active = j['active'] ?? true;
 }
 
 class EventItem {
@@ -95,8 +110,7 @@ class EventItem {
 
   bool matches(String query) {
     final q = query.trim().toLowerCase();
-    return q.isEmpty ||
-        [name, venue, county, constituency, ward].any((p) => p != null && p.toLowerCase().contains(q));
+    return q.isEmpty || [name, venue, county, constituency, ward].any((p) => p != null && p.toLowerCase().contains(q));
   }
 
   String get area => [ward ?? constituency ?? county, venue].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
@@ -154,8 +168,7 @@ class HomeArea {
   String get line => [village, subLocation, location, subCounty, county]
       .whereType<String>()
       .where((p) => p.isNotEmpty)
-      .fold<List<String>>([], (acc, p) => acc.contains(p) ? acc : (acc..add(p)))
-      .join(', ');
+      .fold<List<String>>([], (acc, p) => acc.contains(p) ? acc : (acc..add(p))).join(', ');
 }
 
 class Voter {
@@ -192,7 +205,11 @@ class Voter {
   /// Identity confirmed from national ID records, but not on the voter register.
   bool get idOnly => source == 'id_registry';
 
-  String get sexLabel => sex == 'F' ? 'Female' : sex == 'M' ? 'Male' : 'Sex unknown';
+  String get sexLabel => sex == 'F'
+      ? 'Female'
+      : sex == 'M'
+          ? 'Male'
+          : 'Sex unknown';
 
   String get area => [county, constituency, ward].where((s) => s.isNotEmpty).join(' · ');
 }
@@ -423,7 +440,6 @@ class MobilizationInsights {
         topMobilizers = [for (final m in j['top_mobilizers'] as List) NameCount.fromJson(m)],
         paceStatus = (j['pace'] as Map?)?['status'];
 }
-
 
 // ---- Problems reported (events, members' check-ins, the dashboard or app) ----
 const issueCategories = <String, String>{

@@ -6,6 +6,7 @@ import '../session.dart';
 import '../terms.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'events_manage.dart';
 import 'issues.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -169,7 +170,9 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final me = session.me!;
-    Widget tile(String title, String sub, IconData icon, Color color, Color soft, bool enabled, {VoidCallback? onTap}) => Expanded(
+    Widget tile(String title, String sub, IconData icon, Color color, Color soft, bool enabled,
+            {VoidCallback? onTap}) =>
+        Expanded(
           child: Material(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
@@ -198,12 +201,24 @@ class _QuickActions extends StatelessWidget {
     final issues = tile('Problems reported', 'Event, check-in, device, app…', Icons.report_problem_outlined,
         AppColors.red, AppColors.redSoft, true,
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const IssuesScreen())));
+    // Owners, admins and event managers run events from the app too.
+    final events = me.managesEvents
+        ? tile('${terms.event}s', 'Create, close, give access', Icons.event_available, AppColors.purple,
+            AppColors.purpleSoft, true,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EventsManageScreen())))
+        : null;
     if (terms.chiefs) {
-      return Row(children: [
-        tile(terms.checkIn, terms.checkInTile, Icons.how_to_reg, AppColors.teal, AppColors.tealSoft,
-            me.canOperate && me.moduleEvents),
-        const SizedBox(width: 12),
-        issues,
+      return Column(children: [
+        Row(children: [
+          tile(terms.checkIn, terms.checkInTile, Icons.how_to_reg, AppColors.teal, AppColors.tealSoft,
+              me.canOperate && me.moduleEvents),
+          const SizedBox(width: 12),
+          issues,
+        ]),
+        if (events != null) ...[
+          const SizedBox(height: 12),
+          Row(children: [events, const SizedBox(width: 12), const Expanded(child: SizedBox())])
+        ],
       ]);
     }
     return Column(children: [
@@ -215,7 +230,10 @@ class _QuickActions extends StatelessWidget {
             me.canOperate && me.moduleMobilization),
       ]),
       const SizedBox(height: 12),
-      Row(children: [issues]),
+      Row(children: [
+        issues,
+        if (events != null) ...[const SizedBox(width: 12), events]
+      ]),
     ]);
   }
 }
