@@ -41,7 +41,7 @@ function IssueWorkspace({ eventId }: { eventId: string | null }) {
   const [lookup, setLookup] = useState<string | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const canWrite = me?.role !== "viewer";
-  const admin = me?.role !== "member";
+  const admin = me?.role !== "member" && me?.role !== "checker";
 
   const eventOptions = events.data?.items ?? [];
 

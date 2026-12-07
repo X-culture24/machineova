@@ -2,7 +2,7 @@ import SearchInput from "../components/SearchInput";
 import ParticipantTypeFilter from "../components/ParticipantFilter";
 import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
-import { isManager, useAuth } from "../auth";
+import { isManager, newestEvent, useAuth } from "../auth";
 import AttendanceExport from "../components/AttendanceExport";
 import { api, type ParticipantFilter, type PersonRecord } from "../api";
 import { Card, Empty, ErrorNote, Loading, PageHeader, RegionBadge } from "../components/ui";
@@ -41,7 +41,8 @@ export default function PeoplePage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = !t.chiefs && params.get("tab") === "mobilized" ? "mobilized" : "checkins";
   const setTab = (selected: Tab) => setParams(selected === "mobilized" ? { tab: selected } : {});
-  const [group, setGroup] = useState("");
+  // null until chosen: check-ins open on the most recently created event.
+  const [picked, setGroup] = useState<string | null>(null);
   const [participants, setParticipants] = useState<ParticipantFilter>("");
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>(noFilters);
@@ -49,15 +50,19 @@ export default function PeoplePage() {
   const dq = useDebounced(q);
   const events = useAsync(() => api.events(), []);
   const drives = useAsync(() => api.drives(), []);
+  const group = picked ?? (tab === "checkins" ? newestEvent(events.data?.items ?? [])?.id ?? "" : "");
+  // Wait for the event list so the first load is the newest event, not every check-in.
+  const waiting = tab === "checkins" && picked === null && !events.data && !events.error;
+  const pending = new Promise<never>(() => {});
   const facets = useAsync(
-    () => (tab === "checkins" ? api.checkinFacets({ event_id: group || undefined, participants }) : Promise.resolve(null)),
-    [tab, group, participants],
+    () => (waiting ? pending : tab === "checkins" ? api.checkinFacets({ event_id: group || undefined, participants }) : Promise.resolve(null)),
+    [tab, group, participants, waiting],
   );
   const list = useAsync(
-    () => (tab === "checkins"
+    () => (waiting ? pending : tab === "checkins"
       ? api.checkins({ event_id: group || undefined, q: dq, participants, ...filters, ...sort })
       : api.mobilizations({ drive_id: group || undefined, q: dq })),
-    [tab, group, dq, participants, JSON.stringify(filters), sort.sort, sort.dir],
+    [tab, group, dq, participants, JSON.stringify(filters), sort.sort, sort.dir, waiting],
   );
   // Mobilized lists arrive whole and sort here; check-ins sort in the API.
   const rows = tab === "checkins" || !list.data ? list.data : [...list.data].sort((a, b) => {
@@ -89,8 +94,8 @@ export default function PeoplePage() {
       />
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          <button className={tab === "checkins" ? "on" : ""} onClick={() => { setTab("checkins"); setGroup(""); setFilters(noFilters); setSort(newest); }}>{t.checkins}</button>
-          {!t.chiefs && <button className={tab === "mobilized" ? "on" : ""} onClick={() => { setTab("mobilized"); setGroup(""); setFilters(noFilters); setSort(newest); }}>{t.mobilized}</button>}
+          <button className={tab === "checkins" ? "on" : ""} onClick={() => { setTab("checkins"); setGroup(null); setFilters(noFilters); setSort(newest); }}>{t.checkins}</button>
+          {!t.chiefs && <button className={tab === "mobilized" ? "on" : ""} onClick={() => { setTab("mobilized"); setGroup(null); setFilters(noFilters); setSort(newest); }}>{t.mobilized}</button>}
         </div>
         <select className="input" value={group} onChange={(e) => setGroup(e.target.value)}>
           <option value="">{tab === "checkins" ? `All ${t.events.toLowerCase()}` : t.chiefs ? "All counties" : "All drives"}</option>

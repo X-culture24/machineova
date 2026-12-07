@@ -34,6 +34,9 @@ Future<void> prefetchForOffline() async {
           if (d.canAssign) await opsApi.agentPool(s.code);
         }
       }
+    } else if (me.hasCheckin && !me.seesHistory) {
+      // Check-in only: the open events, no records.
+      await Future.wait([api.home(), api.events(activeOnly: true), api.events()]);
     } else if (me.hasCheckin) {
       await Future.wait([
         api.home(),

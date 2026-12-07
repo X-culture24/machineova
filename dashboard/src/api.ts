@@ -1,6 +1,6 @@
 // Typed client for the Checkin Go API.
 
-export type Role = "owner" | "admin" | "member" | "viewer" | "executive" | "chief_agent" | "manager" | "agent";
+export type Role = "owner" | "admin" | "event_manager" | "member" | "checker" | "viewer" | "executive" | "chief_agent" | "manager" | "agent";
 
 export interface Me {
   id: string;
@@ -47,6 +47,7 @@ export interface EventItem {
   assigned: number;
   participants: number;
   first_checkin_at: string | null; // when it actually started (first check-in)
+  created_at: string;
 }
 
 export interface Drive {

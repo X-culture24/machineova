@@ -29,13 +29,16 @@ class Me {
   bool get canOperate => role != 'viewer';
 
   static const _opsRoles = {'owner', 'executive', 'admin', 'chief_agent', 'manager', 'agent'};
-  static const _checkinRoles = {'owner', 'admin', 'member', 'viewer'};
+  static const _checkinRoles = {'owner', 'admin', 'event_manager', 'member', 'checker', 'viewer'};
   bool get hasOps => _opsRoles.contains(role);
   bool get hasCheckin => _checkinRoles.contains(role) || isFieldAgent;
 
   /// The field app is for field agents only: election agents and Checkin field members.
   /// Owners, admins, managers and candidates use the web dashboard.
-  bool get isFieldAgent => role == 'agent' || role == 'member';
+  bool get isFieldAgent => role == 'agent' || role == 'member' || role == 'event_manager' || role == 'checker';
+
+  /// The check-in-only role checks people in and sees no check-in history.
+  bool get seesHistory => role != 'checker';
   bool get isAgent => role == 'agent';
   bool get canActOnStations => hasOps && role != 'executive';
 }
@@ -52,6 +55,7 @@ class EventItem {
   /// The venue's polling station, when one was chosen.
   final String? pollingStation;
   final DateTime? startsAt;
+  final DateTime? createdAt;
 
   EventItem.fromJson(Map<String, dynamic> j)
       : id = j['id'],
@@ -68,7 +72,8 @@ class EventItem {
         outOfRegion = _i(j['out_of_region']),
         coverageLevel = _s(j['coverage_level']),
         pollingStation = _s(j['polling_station_code']),
-        startsAt = j['starts_at'] == null ? null : DateTime.parse(j['starts_at']).toLocal();
+        startsAt = j['starts_at'] == null ? null : DateTime.parse(j['starts_at']).toLocal(),
+        createdAt = j['created_at'] == null ? null : DateTime.parse(j['created_at']).toLocal();
 
   /// Who may check in, in the dashboard's words.
   String get admission => listOnly ? 'Selected participants only' : 'General participants';

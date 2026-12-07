@@ -71,16 +71,18 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    // The check-in-only role has no People or Insights (no check-in history).
+    final history = session.me?.seesHistory ?? true;
     final pages = [
       HomeScreen(key: ValueKey('home$_refresh'), onStart: _startAction),
-      PeopleScreen(key: ValueKey('people$_refresh')),
-      InsightsScreen(key: ValueKey('insights$_refresh')),
+      if (history) PeopleScreen(key: ValueKey('people$_refresh')),
+      if (history) InsightsScreen(key: ValueKey('insights$_refresh')),
       const AccountScreen(),
     ];
     return Scaffold(
       body: Column(children: [
         const SafeArea(bottom: false, child: OfflineBanner()),
-        Expanded(child: IndexedStack(index: _tab, children: pages)),
+        Expanded(child: IndexedStack(index: _tab.clamp(0, pages.length - 1), children: pages)),
       ]),
       floatingActionButton: Container(
         width: 62,
@@ -116,10 +118,10 @@ class _ShellState extends State<Shell> {
         padding: EdgeInsets.zero,
         child: Row(children: [
           _navItem(0, Icons.home_outlined, Icons.home, 'Home'),
-          _navItem(1, Icons.people_outline, Icons.people, 'People'),
+          if (history) _navItem(1, Icons.people_outline, Icons.people, 'People'),
           const SizedBox(width: 72),
-          _navItem(2, Icons.insights_outlined, Icons.insights, 'Insights'),
-          _navItem(3, Icons.person_outline, Icons.person, 'Account'),
+          if (history) _navItem(2, Icons.insights_outlined, Icons.insights, 'Insights'),
+          _navItem(pages.length - 1, Icons.person_outline, Icons.person, 'Account'),
         ]),
       ),
     );

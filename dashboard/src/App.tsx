@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { Me } from "./api";
-import { isManager, useAuth } from "./auth";
+import { isManager, seesHistory, useAuth } from "./auth";
 import { Loading } from "./components/ui";
 import Protect from "./components/Protect";
 import { initials } from "./format";
@@ -36,7 +36,7 @@ import SdicsShell, { type SdTab } from "./components/SdicsShell";
 import BrandMark from "./components/BrandMark";
 import { ReportsPage, SettingsPage } from "./ops/Workspace";
 
-const checkinRoles = new Set(["owner", "admin", "member", "viewer"]);
+const checkinRoles = new Set(["owner", "admin", "event_manager", "member", "checker", "viewer"]);
 const hasCheckin = (me: Me) => !!me.organization && checkinRoles.has(me.role);
 const hasOps = (me: Me) => !!me.organization && opsRoles.has(me.role);
 const canSetup = (me: Me) => me.role === "owner" || me.role === "admin" || me.role === "executive";
@@ -65,11 +65,19 @@ export default function App() {
       </Routes>
     );
   }
-  const home = hasCheckin(me) ? "/" : hasOps(me) ? "/ops" : "/platform";
+  const home = hasCheckin(me) ? (seesHistory(me) ? "/" : "/checkin") : hasOps(me) ? "/ops" : "/platform";
   return (
     <Routes>
       <Route element={<Shell />}>
-        {hasCheckin(me) && (
+        {hasCheckin(me) && !seesHistory(me) && (
+          // Check-in only: the check-in desk and the events open to them, no records.
+          <>
+            <Route index element={<Navigate to="/checkin" replace />} />
+            <Route path="events" element={<EventsPage />} />
+            <Route path="checkin" element={<CheckinDesk />} />
+          </>
+        )}
+        {hasCheckin(me) && seesHistory(me) && (
           <>
             <Route index element={me.organization?.vocabulary === "sdics_chiefs" ? <EventReportPage /> : <DashboardPage />} />
             <Route path="events" element={<EventsPage />} />
@@ -129,6 +137,8 @@ function TabBar({ inOps, me }: { inOps: boolean; me: Me }) {
     : inOps
       ? [["/ops", "Home", "⌂"], ["/ops/stations", "Stations", "⚑"], ...(me.role !== "agent" ? [["/ops/people", "Agents", "☺"] as [string, string, string]] : []),
          ["/ops/turnout", "Turnout", "↗"], ["/account", "Account", "⚙"]]
+      : !seesHistory(me)
+        ? [["/checkin", "Check in", "✓"], ["/events", t.events, "▦"], ["/account", "Account", "⚙"]]
       : [...(!t.chiefs ? [["/", "Home", "◧"] as [string, string, string]] : []), ["/events", t.events, "▦"], ...(me.module_mobilization ? [["/mobilization", t.mobilizationTab, "➚"] as [string, string, string]] : []), ["/people", "People", "☰"], ["/account", "Account", "⚙"], ...(t.chiefs ? [["/", "Event report", "◧"] as [string, string, string]] : [])];
   return (
     <nav className="tabbar" aria-label="Sections">
@@ -148,6 +158,7 @@ function Shell() {
   const loc = useLocation();
   const nav = useNavigate();
   if (!me) return null;
+  const history = seesHistory(me);
   const inOps = loc.pathname.startsWith("/ops") || (!hasCheckin(me) && hasOps(me) && !loc.pathname.startsWith("/platform"));
   // SDICS chiefs training is check-in only: no Election Ops workspace or register analysis.
   const both = hasCheckin(me) && hasOps(me) && !t.chiefs;
@@ -165,17 +176,17 @@ function Shell() {
   // The SDICS look: the other SDICS dashboards' header and tabs instead of the sidebar.
   if ((sdicsHost() || t.chiefs) && me.organization && !inOps && hasCheckin(me)) {
     const tabs: SdTab[] = [
-      ...(!t.chiefs ? [{ to: "/", label: "Dashboard", icon: "chart" as const, end: true }] : []),
+      ...(!t.chiefs && history ? [{ to: "/", label: "Dashboard", icon: "chart" as const, end: true }] : []),
       ...(me.module_events ? [{ to: "/events", label: t.events, icon: "calendar" as const }] : []),
       ...(me.module_events && me.role !== "viewer" ? [{ to: "/checkin", label: t.checkin, icon: "check" as const }] : []),
       { to: "/issues", label: "Problems reported", icon: "alert" },
-      ...(me.module_mobilization ? [{ to: "/mobilization", label: t.mobilization, icon: "megaphone" as const }] : []),
-      { to: "/people", label: "People reached", icon: "people" },
-      ...(!t.chiefs ? [{ to: "/registration", label: "Registration analysis", icon: "ballot" as const }] : []),
+      ...(me.module_mobilization && history ? [{ to: "/mobilization", label: t.mobilization, icon: "megaphone" as const }] : []),
+      ...(history ? [{ to: "/people", label: "People reached", icon: "people" as const }] : []),
+      ...(!t.chiefs && history ? [{ to: "/registration", label: "Registration analysis", icon: "ballot" as const }] : []),
       ...(isManager(me) ? [{ to: "/team", label: "Team", icon: "shield" as const }] : []),
       { to: "/app", label: "Field app", icon: "id" },
       ...(isManager(me) ? [{ to: "/activity", label: "Activity log", icon: "clock" as const }] : []),
-      ...(t.chiefs ? [{ to: "/", label: "Event report", icon: "chart" as const, end: true }] : []),
+      ...(t.chiefs && history ? [{ to: "/", label: "Event report", icon: "chart" as const, end: true }] : []),
     ];
     return (
       <div className="sd-root">
@@ -208,20 +219,20 @@ function Shell() {
         )}
         {me.organization && !inOps && hasCheckin(me) && (
           <>
-            {!t.chiefs && link("/", "Dashboard", "◧", true)}
+            {!t.chiefs && history && link("/", "Dashboard", "◧", true)}
             {section("Operate")}
             {me.module_events && link("/events", t.events, "▦")}
             {me.module_events && me.role !== "viewer" && link("/checkin", t.checkin, "✓")}
             {link("/issues", "Problems reported", "!")}
-            {me.module_mobilization && link("/mobilization", t.mobilization, "➚")}
-            {section("People")}
-            {link("/people", "People reached", "☰")}
-            {!t.chiefs && link("/registration", "Registration analysis", "◔")}
+            {me.module_mobilization && history && link("/mobilization", t.mobilization, "➚")}
+            {history && section("People")}
+            {history && link("/people", "People reached", "☰")}
+            {!t.chiefs && history && link("/registration", "Registration analysis", "◔")}
             {isManager(me) && link("/team", "Team", "☺")}
             {section("Workspace")}
             {link("/app", "Field app", "▯")}
             {isManager(me) && link("/activity", "Activity log", "≣")}
-            {t.chiefs && link("/", "Event report", "◧", true)}
+            {t.chiefs && history && link("/", "Event report", "◧", true)}
           </>
         )}
         {me.organization && inOps && hasOps(me) && (

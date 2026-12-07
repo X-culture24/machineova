@@ -390,7 +390,9 @@ export const roleLabel: Record<string, string> = {
   chief_agent: "Chief Agent",
   manager: "Manager",
   agent: "Agent",
+  event_manager: "Event manager",
   member: "Member",
+  checker: "Check-in only",
   viewer: "Viewer",
 };
 

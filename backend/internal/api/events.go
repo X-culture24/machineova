@@ -29,6 +29,7 @@ type event struct {
 	OutOfRegion      int        `json:"out_of_region"`
 	Assigned         int        `json:"assigned"`
 	Participants     int        `json:"participants"`
+	CreatedAt        time.Time  `json:"created_at"`
 	FirstCheckinAt   *time.Time `json:"first_checkin_at"` // when the event actually started (nil: no check-ins yet)
 }
 
@@ -40,13 +41,13 @@ const eventSelect = `
 	       (SELECT count(*) FROM checkins c WHERE c.event_id = e.id AND NOT c.in_region),
 	       (SELECT count(*) FROM event_assignments a WHERE a.event_id = e.id),
 	       (SELECT count(*) FROM event_participants pp WHERE pp.event_id = e.id),
-	       (SELECT min(checked_in_at) FROM checkins c WHERE c.event_id = e.id)
+	       (SELECT min(checked_in_at) FROM checkins c WHERE c.event_id = e.id), e.created_at
 	FROM events e`
 
 func scanEvent(row pgx.Row) (event, error) {
 	var e event
 	err := row.Scan(&e.ID, &e.Name, &e.Venue, &e.County, &e.Constituency, &e.Ward, &e.CoverageLevel, &e.PollingStation, &e.StartsAt, &e.EndsAt,
-		&e.Active, &e.RegionRestricted, &e.ListOnly, &e.Checkins, &e.Unique, &e.OutOfRegion, &e.Assigned, &e.Participants, &e.FirstCheckinAt)
+		&e.Active, &e.RegionRestricted, &e.ListOnly, &e.Checkins, &e.Unique, &e.OutOfRegion, &e.Assigned, &e.Participants, &e.FirstCheckinAt, &e.CreatedAt)
 	return e, err
 }
 
@@ -71,7 +72,8 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request, p *Principal
 		return
 	}
 	q := eventSelect + visibleEvents
-	if r.URL.Query().Get("active") == "true" {
+	// The check-in-only role sees just the open events it can check in at.
+	if r.URL.Query().Get("active") == "true" || !p.SeesHistory() {
 		q += ` AND e.active`
 	}
 	rows, err := s.db.Query(r.Context(), q+` ORDER BY e.active DESC, e.starts_at DESC`, p.OrgID, p.UserID, p.SeesAll())
@@ -151,7 +153,7 @@ func coverageLevelError(level, county, constituency, ward *string) string {
 }
 
 func (s *Server) createEvent(w http.ResponseWriter, r *http.Request, p *Principal) {
-	if !requireManager(w, p) {
+	if !requireEventManager(w, p) {
 		return
 	}
 	var in eventInput
@@ -229,7 +231,7 @@ func (s *Server) getEvent(w http.ResponseWriter, r *http.Request, p *Principal) 
 }
 
 func (s *Server) updateEvent(w http.ResponseWriter, r *http.Request, p *Principal) {
-	if !requireManager(w, p) {
+	if !requireEventManager(w, p) {
 		return
 	}
 	var in eventInput
@@ -296,7 +298,8 @@ func (s *Server) setEventAssignments(w http.ResponseWriter, r *http.Request, p *
 }
 
 func (s *Server) replaceAssignments(w http.ResponseWriter, r *http.Request, p *Principal, table, assignTable, fk string) {
-	if !requireManager(w, p) {
+	// Event managers give people access to events; drives stay with owners and admins.
+	if table == "events" && !requireEventManager(w, p) || table != "events" && !requireManager(w, p) {
 		return
 	}
 	var in struct {
@@ -341,7 +344,7 @@ func (s *Server) replaceAssignments(w http.ResponseWriter, r *http.Request, p *P
 }
 
 func (s *Server) listEventParticipants(w http.ResponseWriter, r *http.Request, p *Principal) {
-	if !requireManager(w, p) {
+	if !requireEventManager(w, p) {
 		return
 	}
 	e, err := s.loadEvent(r.Context(), p, r.PathValue("id"))
@@ -372,7 +375,7 @@ func (s *Server) listEventParticipants(w http.ResponseWriter, r *http.Request, p
 
 // setEventParticipants replaces the selected participant list.
 func (s *Server) setEventParticipants(w http.ResponseWriter, r *http.Request, p *Principal) {
-	if !requireManager(w, p) {
+	if !requireEventManager(w, p) {
 		return
 	}
 	var in struct {

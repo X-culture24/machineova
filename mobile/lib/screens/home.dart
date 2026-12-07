@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Notice(errorText(snap.error!), fg: AppColors.red, bg: AppColors.redSoft, icon: Icons.wifi_off)
               else if (!snap.hasData)
                 const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-              else ...[
+              else if (me.seesHistory) ...[
                 KpiGrid([
                   KpiTile(label: terms.teamCheckinsToday, value: fmtNum(snap.data!.orgCheckinsToday)),
                   if (!terms.chiefs)

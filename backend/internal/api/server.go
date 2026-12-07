@@ -82,13 +82,13 @@ func (s *Server) Handler() http.Handler {
 	a("POST /api/team/{id}/invite", s.sendInvite)
 	a("POST /api/auth/change-password", s.changePassword)
 
-	a("GET /api/dashboard", s.dashboard)
-	a("GET /api/training/report", s.trainingReport)
+	a("GET /api/dashboard", history(s.dashboard))
+	a("GET /api/training/report", history(s.trainingReport))
 	a("GET /api/issues", s.listIssues)
 	a("POST /api/issues", s.createIssue)
 	a("PATCH /api/issues/{id}", s.updateIssue)
 	a("GET /api/issues/chief", s.issueChief)
-	a("GET /api/issues/report", s.issuesReport)
+	a("GET /api/issues/report", history(s.issuesReport))
 	a("GET /api/home", s.home)
 
 	a("GET /api/events", s.listEvents)
@@ -96,32 +96,32 @@ func (s *Server) Handler() http.Handler {
 	a("GET /api/events/{id}", s.getEvent)
 	a("PATCH /api/events/{id}", s.updateEvent)
 	a("PUT /api/events/{id}/assignments", s.setEventAssignments)
-	a("GET /api/events/{id}/participants", s.listEventParticipants)
+	a("GET /api/events/{id}/participants", history(s.listEventParticipants))
 	a("PUT /api/events/{id}/participants", s.setEventParticipants)
 
 	a("GET /api/checkins/lookup", s.checkinLookup)
 	a("POST /api/checkins", s.createCheckin)
-	a("GET /api/checkins", s.listCheckins)
-	a("GET /api/checkins/facets", s.checkinFacets)
+	a("GET /api/checkins", history(s.listCheckins))
+	a("GET /api/checkins/facets", history(s.checkinFacets))
 	a("GET /api/events/geography", s.eventGeography)
-	a("GET /api/events/{id}/station-coverage", s.eventStationCoverage)
+	a("GET /api/events/{id}/station-coverage", history(s.eventStationCoverage))
 
-	a("GET /api/drives", s.listDrives)
+	a("GET /api/drives", history(s.listDrives))
 	a("POST /api/drives", s.createDrive)
-	a("GET /api/drives/{id}", s.getDrive)
+	a("GET /api/drives/{id}", history(s.getDrive))
 	a("PATCH /api/drives/{id}", s.updateDrive)
 	a("PUT /api/drives/{id}/assignments", s.setDriveAssignments)
 
 	a("GET /api/mobilizations/lookup", s.mobilizeLookup)
 	a("POST /api/mobilizations", s.createMobilization)
-	a("GET /api/mobilizations", s.listMobilizations)
+	a("GET /api/mobilizations", history(s.listMobilizations))
 
-	a("GET /api/insights/checkins", s.checkinInsights)
-	a("GET /api/insights/mobilization", s.mobilizationInsights)
-	a("GET /api/insights/coverage", s.coverage)
-	a("GET /api/insights/registration", s.registrationStats)
+	a("GET /api/insights/checkins", history(s.checkinInsights))
+	a("GET /api/insights/mobilization", history(s.mobilizationInsights))
+	a("GET /api/insights/coverage", history(s.coverage))
+	a("GET /api/insights/registration", history(s.registrationStats))
 
-	a("GET /api/team", s.listTeam)
+	a("GET /api/team", history(s.listTeam))
 	a("POST /api/team", s.createMember)
 	a("PATCH /api/team/{id}", s.updateMember)
 
@@ -203,8 +203,16 @@ type Principal struct {
 func (p *Principal) IsManager() bool  { return p.Role == "owner" || p.Role == "admin" }
 func (p *Principal) CanOperate() bool { return p.Role != "viewer" }
 
+// ManagesEvents: owners, admins and event managers create, edit and close
+// events and give people access to them.
+func (p *Principal) ManagesEvents() bool { return p.IsManager() || p.Role == "event_manager" }
+
+// SeesHistory is false for the check-in-only role: it checks people in and
+// sees no check-in records, reports or people lists.
+func (p *Principal) SeesHistory() bool { return p.Role != "checker" }
+
 // SeesAll reports whether the user sees every event/drive in the org, not just assigned ones.
-func (p *Principal) SeesAll() bool { return p.Role != "member" }
+func (p *Principal) SeesAll() bool { return p.Role != "member" && p.Role != "checker" }
 
 type ctxKey struct{}
 
@@ -274,6 +282,29 @@ func requireOrg(w http.ResponseWriter, p *Principal) bool {
 		return false
 	}
 	return true
+}
+
+func requireEventManager(w http.ResponseWriter, p *Principal) bool {
+	if !requireOrg(w, p) {
+		return false
+	}
+	if !p.ManagesEvents() {
+		writeErr(w, http.StatusForbidden, "only owners, admins and event managers can do this")
+		return false
+	}
+	return true
+}
+
+// history wraps endpoints that show check-in records, reports or people:
+// the check-in-only role is refused.
+func history(h func(http.ResponseWriter, *http.Request, *Principal)) func(http.ResponseWriter, *http.Request, *Principal) {
+	return func(w http.ResponseWriter, r *http.Request, p *Principal) {
+		if !p.SeesHistory() {
+			writeErrCode(w, http.StatusForbidden, "no_history", "Your role checks people in only")
+			return
+		}
+		h(w, r, p)
+	}
 }
 
 func requireManager(w http.ResponseWriter, p *Principal) bool {

@@ -55,3 +55,10 @@ export function useAuth() {
 }
 
 export const isManager = (me: Me | null) => me?.role === "owner" || me?.role === "admin";
+/** Owners, admins and event managers create, edit and close events and give people access. */
+export const canManageEvents = (me: Me | null) => isManager(me) || me?.role === "event_manager";
+/** The check-in-only role checks people in and sees no check-in history, reports or people lists. */
+export const seesHistory = (me: Me | null) => me?.role !== "checker";
+/** The event the history opens on: the most recently created. */
+export const newestEvent = <T extends { created_at?: string }>(items: T[]) =>
+  items.reduce<T | undefined>((a, b) => (!a || (b.created_at ?? "") > (a.created_at ?? "") ? b : a), undefined);

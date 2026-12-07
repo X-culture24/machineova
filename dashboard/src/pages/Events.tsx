@@ -1,8 +1,8 @@
 import SearchInput, { matchesSearch } from "../components/SearchInput";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type CoverageLevel } from "../api";
-import { isManager, useAuth } from "../auth";
+import { api, type CoverageLevel, type EventItem } from "../api";
+import { canManageEvents, seesHistory, useAuth } from "../auth";
 import { Badge, Card, Empty, ErrorNote, Field, Kpi, Loading, Modal, PageHeader, Toggle } from "../components/ui";
 import { area, dateTime, num } from "../format";
 import { useTerms } from "../terms";
@@ -11,6 +11,7 @@ import { useTable } from "../components/TableTools";
 
 export default function EventsPage() {
   const { me } = useAuth();
+  const history = seesHistory(me);
   const t = useTerms();
   const nav = useNavigate();
   const { data, error, loading, reload } = useAsync(() => api.events(), []);
@@ -29,8 +30,10 @@ export default function EventsPage() {
     { key: "area", label: "Area", sort: (e) => area(e.county, e.constituency, e.ward), filter: (e) => e.county, filterLabel: "County" },
     { key: "starts", label: "Starts", sort: (e) => e.starts_at },
     { key: "admission", label: "Admission", sort: (e) => e.list_only },
-    { key: "checkins", label: "Check-ins", num: true, sort: (e) => e.checkins },
-    { key: "unique", label: t.chiefs ? "Unique members" : "Unique", num: true, sort: (e) => e.unique },
+    ...(history ? [
+      { key: "checkins", label: "Check-ins", num: true, sort: (e: EventItem) => e.checkins },
+      { key: "unique", label: t.chiefs ? "Unique members" : "Unique", num: true, sort: (e: EventItem) => e.unique },
+    ] : []),
     { key: "status", label: "Status", sort: (e) => e.active },
   ]);
 
@@ -39,18 +42,18 @@ export default function EventsPage() {
       <PageHeader
         title={t.events}
         subtitle="Every event your organization runs check-in for."
-        actions={isManager(me) && <button className="btn" onClick={() => setCreating(true)}>+ New event</button>}
+        actions={canManageEvents(me) && <button className="btn" onClick={() => setCreating(true)}>+ New event</button>}
       />
       <ErrorNote error={error} />
       {loading && !data && <Loading />}
       {data && (
         <>
-          <div className="grid kpis">
+          {history && <div className="grid kpis">
             <Kpi label="Total events" value={num(data.summary.total)} onClick={() => setStatus("all")} pressed={status === "all"} />
             <Kpi label="Active now" value={num(data.summary.active)} tone="teal" onClick={() => setStatus("active")} pressed={status === "active"} />
             <Kpi label="Closed" value={num(data.summary.closed)} onClick={() => setStatus("closed")} pressed={status === "closed"} />
             <Kpi label="Total check-ins" value={num(data.summary.checkins)} tone="teal" onClick={() => setStatus("attendance")} pressed={status === "attendance"} />
-          </div>
+          </div>}
           <Card>
             <div className="toolbar">
               <SearchInput label="Search events or areas" value={query} onChange={setQuery} />
@@ -66,7 +69,7 @@ export default function EventsPage() {
             </div>
             {table.filterBar}
             {data.items.length > 0 && table.rows.length === 0 ? <Empty>No events match.</Empty> : items.length === 0 ? (
-              <Empty>No events yet{isManager(me) ? " — create the first one." : ". Ask an admin to assign you."}</Empty>
+              <Empty>No events yet{canManageEvents(me) ? " — create the first one." : ". Ask an admin to assign you."}</Empty>
             ) : (
               <div className="table-wrap">
                 <table>
@@ -75,7 +78,7 @@ export default function EventsPage() {
                     {table.rows.map((e) => (
                       <tr key={e.id}>
                         <td>
-                          <Link to={`/events/${e.id}`} style={{ fontWeight: 600 }}>{e.name}</Link>
+                          <Link to={history ? `/events/${e.id}` : `/checkin?event=${e.id}`} style={{ fontWeight: 600 }}>{e.name}</Link>
                           <small className="muted">{e.venue}</small>
                         </td>
                         <td>{area(e.county, e.constituency, e.ward)}</td>
@@ -84,8 +87,8 @@ export default function EventsPage() {
                           {e.list_only ? "Selected participants only" : "General participants"}
                           {e.region_restricted && <Badge tone="amber">Region-restricted</Badge>}
                         </td>
-                        <td className="num">{num(e.checkins)}</td>
-                        <td className="num">{num(e.unique)}</td>
+                        {history && <td className="num">{num(e.checkins)}</td>}
+                        {history && <td className="num">{num(e.unique)}</td>}
                         <td>{e.active ? <Badge tone="green">Active</Badge> : <Badge>Closed</Badge>}</td>
                       </tr>
                     ))}

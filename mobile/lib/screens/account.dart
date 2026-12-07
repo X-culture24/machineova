@@ -17,6 +17,8 @@ String roleName(String r) =>
       'manager': 'Manager',
       'agent': 'Field Agent',
       'member': 'Field Agent',
+      'event_manager': 'Event manager',
+      'checker': 'Check-in only',
       'viewer': 'Viewer',
     }[r] ??
     r;

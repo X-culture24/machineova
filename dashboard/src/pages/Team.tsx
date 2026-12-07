@@ -2,14 +2,15 @@ import SearchInput, { matchesSearch } from "../components/SearchInput";
 import { useState, type FormEvent } from "react";
 import { api, type Member, type Role } from "../api";
 import { useAuth } from "../auth";
+import { roleLabel } from "../ops/api";
 import { Badge, Card, ErrorNote, Field, Loading, Modal, PageHeader, Toggle } from "../components/ui";
 import { initials } from "../format";
 import { useAsync } from "../useAsync";
 import { useTable } from "../components/TableTools";
 
-const roleTone: Partial<Record<Role, "teal" | "blue" | "grey" | "amber">> = { owner: "teal", admin: "blue", member: "grey", viewer: "amber" };
+const roleTone: Partial<Record<Role, "teal" | "blue" | "grey" | "amber">> = { owner: "teal", admin: "blue", event_manager: "blue", member: "grey", checker: "grey", viewer: "amber" };
 // Field roles (managers, agents…) are managed in Election Ops › Directory.
-const checkinRoles = new Set<Role>(["owner", "admin", "member", "viewer"]);
+const checkinRoles = new Set<Role>(["owner", "admin", "event_manager", "member", "checker", "viewer"]);
 
 export default function TeamPage() {
   const { me } = useAuth();
@@ -60,12 +61,14 @@ export default function TeamPage() {
                     </td>
                     <td>
                       {canEdit(m) ? (
-                        <select className="input" style={{ width: 120 }} value={m.role} onChange={(e) => update(m, { role: e.target.value as Role })}>
-                          {me?.role === "owner" && <option value="admin">admin</option>}
-                          <option value="member">member</option>
-                          <option value="viewer">viewer</option>
+                        <select className="input" style={{ width: 150 }} value={m.role} onChange={(e) => update(m, { role: e.target.value as Role })}>
+                          {me?.role === "owner" && <option value="admin">Admin</option>}
+                          <option value="event_manager">Event manager</option>
+                          <option value="member">Member</option>
+                          <option value="checker">Check-in only</option>
+                          <option value="viewer">Viewer</option>
                         </select>
-                      ) : <Badge tone={roleTone[m.role]}>{m.role}</Badge>}
+                      ) : <Badge tone={roleTone[m.role]}>{roleLabel[m.role] ?? m.role}</Badge>}
                     </td>
                     <td><Toggle label="" checked={m.module_events} disabled={!canEdit(m)} onChange={(v) => update(m, { module_events: v })} /></td>
                     <td><Toggle label="" checked={m.module_mobilization} disabled={!canEdit(m)} onChange={(v) => update(m, { module_mobilization: v })} /></td>
@@ -111,8 +114,10 @@ function AddMemberModal({ ownerView, onClose, onAdded }: { ownerView: boolean; o
           <Field label="Phone"><input type="tel" value={f.phone} onChange={set("phone")} /></Field>
           <Field label="Role">
             <select value={f.role} onChange={set("role")}>
-              {ownerView && <option value="admin">Admin — full access to events & mobilization</option>}
+              {ownerView && <option value="admin">Admin — everything except the owner's own controls</option>}
+              <option value="event_manager">Event manager — create, open and close events, give access, check in, see who checked in</option>
               <option value="member">Member — day-to-day field work</option>
+              <option value="checker">Check-in only — checks people in at their events, no history</option>
               <option value="viewer">Viewer — read-only</option>
             </select>
           </Field>

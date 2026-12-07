@@ -55,7 +55,7 @@ func (s *Server) listTeam(w http.ResponseWriter, r *http.Request, p *Principal) 
 	writeJSON(w, http.StatusOK, out)
 }
 
-var validRoles = map[string]bool{"admin": true, "member": true, "viewer": true}
+var validRoles = map[string]bool{"admin": true, "event_manager": true, "member": true, "checker": true, "viewer": true}
 
 func (s *Server) createMember(w http.ResponseWriter, r *http.Request, p *Principal) {
 	if !requireManager(w, p) {
@@ -79,7 +79,7 @@ func (s *Server) createMember(w http.ResponseWriter, r *http.Request, p *Princip
 		return
 	}
 	if !validRoles[in.Role] {
-		writeErr(w, http.StatusBadRequest, "role must be admin, member or viewer")
+		writeErr(w, http.StatusBadRequest, "role must be admin, event_manager, member, checker or viewer")
 		return
 	}
 	if in.Role == "admin" && p.Role != "owner" {
@@ -103,7 +103,9 @@ func (s *Server) createMember(w http.ResponseWriter, r *http.Request, p *Princip
 	m, err := scanMember(s.db.QueryRow(r.Context(), `
 		INSERT INTO users (org_id, name, email, phone, role, password_hash, module_events, module_mobilization)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+memberCols,
-		p.OrgID, in.Name, in.Email, in.Phone, in.Role, hash, boolOr(in.ModEvents, true), boolOr(in.ModMobilization, true)))
+		p.OrgID, in.Name, in.Email, in.Phone, in.Role, hash, boolOr(in.ModEvents, true),
+		// event teams work on events only
+		boolOr(in.ModMobilization, in.Role != "checker" && in.Role != "event_manager")))
 	if isUniqueViolation(err) {
 		writeErr(w, http.StatusConflict, "a user with this email already exists")
 		return

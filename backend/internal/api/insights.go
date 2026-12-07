@@ -320,6 +320,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, p *Principal) {
 		s.internal(w, r, err)
 		return
 	}
+	if !p.SeesHistory() {
+		// Check-in only: their own count today, no one's records.
+		out.OrgCheckinsToday, out.OrgMobilizedToday, out.Feed = 0, 0, []feedItem{}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
 	rows, err := s.db.Query(r.Context(), `
 		(SELECT 'checkin', c.name, c.national_id, e.name, u.name, c.checked_in_at AS at
 		 FROM checkins c JOIN events e ON e.id=c.event_id JOIN users u ON u.id=c.checked_in_by

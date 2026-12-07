@@ -3,7 +3,7 @@ import ParticipantTypeFilter from "../components/ParticipantFilter";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, type CoverageLevel, type ParticipantFilter } from "../api";
-import { isManager, useAuth } from "../auth";
+import { canManageEvents, isManager, useAuth } from "../auth";
 import { AssignModal } from "../components/AssignModal";
 import { Badge, BarChart, Card, Empty, ErrorNote, focusSection, Kpi, Loading, Modal, PageHeader, RegionBadge, Toggle } from "../components/ui";
 import { area, dateTime, hourLabel, num, pct, time } from "../format";
@@ -32,7 +32,7 @@ export default function EventDetail() {
   };
   const { me } = useAuth();
   const t = useTerms();
-  const manager = isManager(me);
+  const manager = canManageEvents(me);
   const detail = useAsync(() => api.event(id), [id]);
   const insights = useAsync(() => api.checkinInsights(id), [id]);
   const [query, setQuery] = useState("");
@@ -231,7 +231,7 @@ export default function EventDetail() {
       </div>
 
       <div id="event-attendance" className="insight-target" tabIndex={-1}>
-        <Card title="Who checked in" extra={manager && <AttendanceExport key={id} eventId={id} eventName={e.name} query={query} participants={participants} filters={{ ...members, ...order.params }} />}>
+        <Card title="Who checked in" extra={isManager(me) && <AttendanceExport key={id} eventId={id} eventName={e.name} query={query} participants={participants} filters={{ ...members, ...order.params }} />}>
           <div className="toolbar">
             <SearchInput label="Search name, ID or phone" value={query} onChange={setQuery} />
             <ParticipantTypeFilter value={participants} onChange={setParticipants} />

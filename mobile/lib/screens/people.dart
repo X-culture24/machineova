@@ -62,8 +62,8 @@ class _PeopleListState extends State<_PeopleList> with AutomaticKeepAliveClientM
   @override
   void initState() {
     super.initState();
-    _loadGroups();
-    _load();
+    // Check-ins open on the most recently created event.
+    _loadGroups().whenComplete(_load);
     _loadFacets();
   }
 
@@ -200,10 +200,26 @@ class _PeopleListState extends State<_PeopleList> with AutomaticKeepAliveClientM
 
   Future<void> _loadGroups() async {
     try {
+      final events = widget.checkins ? await api.events() : const <EventItem>[];
       final groups = widget.checkins
-          ? [for (final e in await api.events()) _Group(e.id, e.name)]
+          ? [for (final e in events) _Group(e.id, e.name)]
           : [for (final d in await api.drives()) _Group(d.id, d.name)];
-      if (mounted) setState(() => _groups = groups);
+      String? newest;
+      if (widget.checkins) {
+        DateTime? at;
+        for (final e in events) {
+          if (e.createdAt != null && (at == null || e.createdAt!.isAfter(at))) {
+            at = e.createdAt;
+            newest = e.id;
+          }
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _groups = groups;
+          if (_groupId == null && newest != null) _groupId = newest;
+        });
+      }
     } catch (_) {
       // The list itself reports errors; the filter just stays empty.
     }
