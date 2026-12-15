@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Card, Empty, ErrorNote, Kpi, Loading, PageHeader, RankList } from "../components/ui";
+import { isSdicsBrand } from "../brand";
 import { area, date, num } from "../format";
 import { useTerms } from "../terms";
 import { useAsync } from "../useAsync";
@@ -20,7 +21,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`${greeting()}, ${me?.organization?.name ?? me?.name}`}
+        title={isSdicsBrand() ? "Overview" : `${greeting()}, ${me?.organization?.name ?? me?.name}`}
         subtitle={t.homeSubtitle}
         actions={me?.role !== "viewer" && me?.module_events && <Link className="btn" to="/checkin">{t.chiefs ? t.checkin : "Open check-in"}</Link>}
       />

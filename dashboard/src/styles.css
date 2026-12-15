@@ -721,3 +721,45 @@ textarea { font: inherit; }
 .phone-count { display: block; margin-top: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .phone-count.ok { color: var(--green, #16a34a); }
 .phone-count.over { color: var(--red); }
+
+/* ================================================================================================
+   SDICS look, page content: figures, panels and tables as on sdics.tech and analytics.sdics.tech.
+   Flat tiles (small uppercase label, large coloured figure, one-line note), square corners, no
+   icon orbs or watermarks, panels with a ruled header, compact tables, full-width pages.
+   Figure colours are the SDICS dashboard's: green / orange / blue / red on dark, deepened on light.
+   ============================================================================================== */
+:root[data-brand="sdics"] { --sd-k-green: #00875a; --sd-k-orange: #c2410c; --sd-k-blue: #1565c0; --sd-k-red: #bb0000; }
+:root[data-brand="sdics"][data-theme="dark"] { --sd-k-green: #00d084; --sd-k-orange: #ff6b4a; --sd-k-blue: #1890ff; --sd-k-red: #ff4d4f; }
+
+[data-brand="sdics"] .sd-main { max-width: none; padding: 16px 16px 40px; }
+[data-brand="sdics"] .page-header { margin-bottom: 12px; align-items: center; }
+[data-brand="sdics"] .page-header h1 { font-size: 18px; }
+[data-brand="sdics"] .page-header p { font-size: 12.5px; margin-top: 2px; }
+[data-brand="sdics"] .grid { gap: 12px; }
+
+[data-brand="sdics"] .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+[data-brand="sdics"] .kpi { padding: 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface); box-shadow: none; transition: border-color .15s ease; }
+[data-brand="sdics"] .kpi:hover { transform: none; box-shadow: none; border-color: var(--kpi-c); }
+[data-brand="sdics"] .kpi-teal { --kpi-c: var(--sd-k-green); }
+[data-brand="sdics"] .kpi-amber { --kpi-c: var(--sd-k-orange); }
+[data-brand="sdics"] .kpi-red { --kpi-c: var(--sd-k-red); }
+[data-brand="sdics"] .kpi-blue, [data-brand="sdics"] .kpi-ink { --kpi-c: var(--sd-k-blue); }
+[data-brand="sdics"] .kpi-orb, [data-brand="sdics"] .kpi-watermark { display: none; }
+[data-brand="sdics"] .kpi-label { font-size: 10.9px; font-weight: 500; letter-spacing: .03em; padding-top: 0; }
+[data-brand="sdics"] .kpi-value { font-size: 25.6px; font-weight: 700; line-height: 1.1; margin: 6px 0 0; color: var(--kpi-c); letter-spacing: 0; }
+[data-brand="sdics"] .kpi-caption { font-size: 10.4px; margin-top: 4px; }
+[data-brand="sdics"] .kpi .progress { margin-top: 8px; height: 4px; border-radius: 2px; }
+[data-brand="sdics"] .kpi .progress-fill { background: var(--kpi-c); border-radius: 2px; }
+
+[data-brand="sdics"] .card { border-radius: 4px; padding: 12px 16px 16px; box-shadow: none; }
+[data-brand="sdics"] .card-head { margin: -12px -16px 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+[data-brand="sdics"] .card-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+[data-brand="sdics"] .card-head a { font-size: 12.5px; }
+[data-brand="sdics"] .table-wrap { margin: 0 -16px -16px; }
+[data-brand="sdics"] th { font-size: 10.9px; font-weight: 500; letter-spacing: .03em; padding: 8px 12px; color: var(--muted); }
+[data-brand="sdics"] td { padding: 8px 12px; font-size: 13px; }
+[data-brand="sdics"] th:first-child, [data-brand="sdics"] td:first-child { padding-left: 16px; }
+[data-brand="sdics"] th:last-child, [data-brand="sdics"] td:last-child { padding-right: 16px; }
+[data-brand="sdics"] .btn { border-radius: 4px; }
+/* A name link with a note under it in a table cell (e.g. event name, then venue). */
+td > a + small { display: block; }
