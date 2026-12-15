@@ -23,12 +23,16 @@ class CheckinApp extends StatefulWidget {
 
 class _CheckinAppState extends State<CheckinApp> with WidgetsBindingObserver {
   bool? _onboarded;
+  bool _splashDone = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Onboarding.isDone().then((v) => setState(() => _onboarded = v));
+    Future.delayed(splashDuration, () {
+      if (mounted) setState(() => _splashDone = true);
+    });
   }
 
   @override
@@ -56,7 +60,7 @@ class _CheckinAppState extends State<CheckinApp> with WidgetsBindingObserver {
       home: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
-          if (session.restoring || _onboarded == null) return const SplashScreen();
+          if (!_splashDone || session.restoring || _onboarded == null) return const SplashScreen();
           if (session.me == null) {
             if (_onboarded == false) return OnboardingScreen(onDone: () => setState(() => _onboarded = true));
             return const LoginScreen();

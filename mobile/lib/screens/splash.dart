@@ -2,31 +2,66 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Shown while the session restores on launch.
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+/// How long the splash stays at launch, at least (the session may take longer).
+const splashDuration = Duration(milliseconds: 2400);
+
+/// The first screen on every launch: the MachineNova logo beating like a
+/// heart on white, before onboarding or sign-in.
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key, this.animate = true});
+
+  /// False in tests and screenshots, which need a still frame.
+  final bool animate;
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  // lub-dub: up, settle, a smaller second beat, then rest.
+  late final _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.14).chain(CurveTween(curve: Curves.easeOut)), weight: 14),
+    TweenSequenceItem(tween: Tween(begin: 1.14, end: 0.97).chain(CurveTween(curve: Curves.easeIn)), weight: 14),
+    TweenSequenceItem(tween: Tween(begin: 0.97, end: 1.08).chain(CurveTween(curve: Curves.easeOut)), weight: 12),
+    TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 20),
+    TweenSequenceItem(tween: ConstantTween(1.0), weight: 40),
+  ]).animate(_beat);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) _beat.repeat();
+  }
+
+  @override
+  void dispose() {
+    _beat.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(gradient: brandGradient),
-          child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 96,
-                height: 96,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-                child: Image.asset('assets/brand/mark.png'),
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Column(children: [
+            const Spacer(flex: 5),
+            Center(
+              child: ScaleTransition(
+                scale: _scale,
+                child: Image.asset('assets/brand/logo.png', width: 230, semanticLabel: 'MachineNova'),
               ),
-              const SizedBox(height: 18),
-              const Text('Checkin', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700)),
-              const Text('by MachineNova', style: TextStyle(color: Colors.white70, fontSize: 14)),
-              const SizedBox(height: 36),
-              const SizedBox(
-                  width: 26, height: 26, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)),
-            ]),
-          ),
+            ),
+            const Spacer(flex: 4),
+            const Text('Checkin',
+                style: TextStyle(color: AppColors.ink, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            const SizedBox(height: 4),
+            const Text('Event check-in and mobilization',
+                style:
+                    TextStyle(color: AppColors.muted, fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: 0.3)),
+            const SizedBox(height: 28),
+          ]),
         ),
       );
 }

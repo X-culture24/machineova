@@ -11,17 +11,18 @@ void main() {
 
   Widget app(Widget child) => MaterialApp(theme: buildTheme(), home: child);
 
-  testWidgets('onboarding walks through four pages and remembers it was seen', (t) async {
+  testWidgets('onboarding walks through three pages and remembers it was seen', (t) async {
     var done = false;
     await t.pumpWidget(app(OnboardingScreen(onDone: () => done = true)));
-    expect(find.text('Welcome to Checkin'), findsOneWidget);
+    expect(find.textContaining('slowing your event', findRichText: true), findsOneWidget);
     expect(await Onboarding.isDone(), isFalse);
 
-    for (final title in ['Scan an ID, find the voter', 'Check in and mobilize', 'Works offline, stays secure']) {
+    for (final phrase in ['check them in', 'turnout']) {
+      expect(find.text('Next'), findsOneWidget);
       await t.tap(find.byKey(const Key('onboarding-next')));
       await t.pump(); // start the page animation
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.text(title), findsOneWidget);
+      expect(find.textContaining(phrase, findRichText: true), findsOneWidget);
     }
     expect(find.text('Get started'), findsOneWidget);
     await t.tap(find.byKey(const Key('onboarding-next')));
@@ -30,10 +31,15 @@ void main() {
     expect(await Onboarding.isDone(), isTrue);
   });
 
-  testWidgets('skip finishes onboarding from the first page', (t) async {
+  testWidgets('skip jumps to the last page, which finishes onboarding', (t) async {
     var done = false;
     await t.pumpWidget(app(OnboardingScreen(onDone: () => done = true)));
     await t.tap(find.byKey(const Key('onboarding-skip')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(done, isFalse);
+    expect(find.text('Get started'), findsOneWidget);
+    await t.tap(find.byKey(const Key('onboarding-next')));
     await t.pump();
     expect(done, isTrue);
   });
