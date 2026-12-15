@@ -61,7 +61,8 @@ BACKUP="$(ssh "$HOST" 'set -e
   cp -r /opt/machinenova/bin "$B/"
   cp -r /var/www/machinenova/dashboard "$B/"
   set -a; . /opt/machinenova/.env; set +a
-  pg_dump -Fc "$DATABASE_URL" > "$B/checkin.dump"
+  # bak_* tables are one-off copies made by hand (often owned by another role): not part of the app.
+  pg_dump -Fc --exclude-table='public.bak_*' "$DATABASE_URL" > "$B/checkin.dump"
   ls -dt /opt/machinenova/backup-* | tail -n +6 | xargs -r rm -rf   # keep the last 5
   echo "$B"')"
 echo "  $BACKUP"
